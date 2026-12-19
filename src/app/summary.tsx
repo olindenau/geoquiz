@@ -8,29 +8,16 @@ import { useGame } from '../state/GameContext';
 import { colors } from '../theme';
 
 export default function SummaryScreen() {
-  const { points, correctCount, startRound, isStarting, error, clearError } = useGame();
+  const { points, correctCount } = useGame();
   const total = points.length || 5;
-
-  const handleNewRound = async () => {
-    clearError();
-    const started = await startRound();
-    if (started) {
-      router.replace('/game');
-    }
-  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.content}>
         <Text style={styles.title}>Runde geschafft!</Text>
         <Text style={styles.score}>Richtig: {correctCount} von {total}</Text>
-        <Text style={styles.description}>Du hast alle fünf Quizpunkte abgearbeitet.</Text>
-        <PrimaryButton
-          label={isStarting ? 'Standort wird gesucht …' : 'Neue Runde'}
-          onPress={handleNewRound}
-          disabled={isStarting}
-        />
-        {error && <Text style={styles.error}>{error}</Text>}
+        <Text style={styles.description}>Du hast alle Quizpunkte abgearbeitet.</Text>
+        <PrimaryButton label="Neue Runde" onPress={() => router.replace('/')} />
       </View>
     </SafeAreaView>
   );
@@ -64,14 +51,5 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 28,
     textAlign: 'center',
-  },
-  error: {
-    color: colors.danger,
-    fontSize: 17,
-    lineHeight: 24,
-    textAlign: 'center',
-    backgroundColor: colors.dangerBackground,
-    padding: 12,
-    borderRadius: 10,
   },
 });

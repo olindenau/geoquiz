@@ -11,10 +11,12 @@ import { Alert } from 'react-native';
 
 import type { Coordinate } from '../lib/haversine';
 import {
-  createRoundPoints,
+  createRoundPointsWithSettings,
   getNearestOpenPoint,
+  getRoundSettingsError,
   QUESTION_RADIUS_METERS,
   type RoundPoint,
+  type RoundSettings,
 } from '../lib/round';
 
 export type GamePhase = 'idle' | 'locating' | 'playing' | 'finished';
@@ -31,7 +33,7 @@ type GameState = {
 };
 
 type GameContextValue = GameState & {
-  startRound: () => Promise<boolean>;
+  startRound: (settings: RoundSettings) => Promise<boolean>;
   updateLocation: (coordinate: Coordinate, accuracy?: number | null) => void;
   answerQuestion: (answerIndex: number) => void;
   closeQuestion: () => void;
@@ -102,7 +104,13 @@ function locationErrorMessage(error: unknown): string {
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GameState>(initialState);
 
-  const startRound = useCallback(async (): Promise<boolean> => {
+  const startRound = useCallback(async (settings: RoundSettings): Promise<boolean> => {
+    const settingsError = getRoundSettingsError(settings);
+    if (settingsError) {
+      setState({ ...initialState, error: settingsError });
+      return false;
+    }
+
     setState({ ...initialState, phase: 'locating', isStarting: true });
 
     try {
@@ -123,7 +131,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
       };
-      const points = createRoundPoints(origin);
+      const points = createRoundPointsWithSettings(origin, settings);
 
       setState({
         phase: 'playing',

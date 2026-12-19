@@ -6,14 +6,16 @@ die beim Spazieren eine kleine Herausforderung suchen.
 
 ## Spielprinzip
 
-Bei „Runde starten“ wird die aktuelle Position ermittelt und fünf zufällige Zielpunkte im
-Umkreis erzeugt. Auf der Karte sind der eigene Standort und die Zielpunkte sichtbar.
-Sobald der Spieler weniger als 30 Meter an einen noch offenen Punkt herantritt, öffnet sich
-eine Multiple-Choice-Frage mit vier Antworten. Eine richtige Antwort gibt einen Punkt.
-Nach der fünften beantworteten Frage erscheint das Ergebnis mit der Option „Neue Runde“.
+Vor „Runde starten“ können Radius und Anzahl der Fragepunkte angegeben werden. Standard sind
+1200 Meter und fünf Punkte; für kurze Tests sind auch kleinere Werte möglich. Danach wird die
+aktuelle Position ermittelt und die konfigurierte Anzahl zufälliger Zielpunkte im Umkreis erzeugt.
+Auf der Karte sind der eigene Standort und die Zielpunkte sichtbar. Sobald der Spieler weniger
+als 30 Meter an einen noch offenen Punkt herantritt, öffnet sich eine Multiple-Choice-Frage mit
+vier Antworten. Eine richtige Antwort gibt einen Punkt. Nach der letzten beantworteten Frage
+erscheint das Ergebnis mit der Option „Neue Runde“, die zurück zum Startbildschirm führt.
 
-Die Runde bleibt bewusst schlicht: kein Backend, kein Highscore, keine Einstellungen und
-keine Hintergrund-Standortverfolgung.
+Die Runde bleibt bewusst schlicht: kein Backend, kein Highscore und keine
+Hintergrund-Standortverfolgung.
 
 ## Technik
 
@@ -70,15 +72,23 @@ Jede Frage hat diese Struktur:
 }
 ```
 
-Für eine Runde werden mindestens fünf Fragen benötigt. Die Fragen werden pro Runde gemischt.
-Die vier Antworten müssen als Tupel mit genau vier Einträgen vorliegen; TypeScript prüft das.
+Für die Standardrunde werden fünf Fragen benötigt. Die wählbare Punktanzahl ist auf die Anzahl
+der vorhandenen Fragen begrenzt (aktuell fünf). Die Fragen werden pro Runde gemischt. Die vier
+Antworten müssen als Tupel mit genau vier Einträgen vorliegen; TypeScript prüft das.
 
 ## Konfiguration
 
+Vor jeder Runde können im Startbildschirm der Radius und die Punktanzahl geändert werden:
+
+- Radius: 50–5000 Meter, Standard 1200 Meter
+- Fragepunkte: 1 bis zur Anzahl der vorhandenen Fragen, Standard 5
+- Für besonders kurze Tests eignen sich zum Beispiel 100 Meter und 1–3 Punkte.
+
 Die wichtigsten Konstanten stehen in [`src/lib/round.ts`](src/lib/round.ts):
 
-- `ROUND_RADIUS_METERS`: maximaler Abstand der Ziele vom Startpunkt (Standard: 1200 m)
-- `MIN_POINT_RADIUS_METERS`: minimaler Abstand der Ziele vom Startpunkt
+- `ROUND_RADIUS_METERS`: Standard-Radius (1200 m)
+- `MIN_ROUND_RADIUS_METERS` und `MAX_ROUND_RADIUS_METERS`: zulässiger Radiusbereich
+- `MIN_POINT_RADIUS_METERS`: standardmäßiger minimaler Abstand; bei kleinen Radien wird er reduziert
 - `QUESTION_RADIUS_METERS`: Abstand, ab dem eine Frage öffnet (Standard: 30 m)
 - `MIN_POINT_SEPARATION_METERS`: ungefährer Mindestabstand zwischen zwei Zielen
 

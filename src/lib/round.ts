@@ -3,9 +3,21 @@ import { haversine, type Coordinate } from './haversine';
 
 export const POINT_COUNT = 5;
 export const ROUND_RADIUS_METERS = 1200;
+export const MIN_ROUND_RADIUS_METERS = 50;
+export const MAX_ROUND_RADIUS_METERS = 5000;
 export const MIN_POINT_RADIUS_METERS = 350;
 export const MIN_POINT_SEPARATION_METERS = 120;
 export const QUESTION_RADIUS_METERS = 30;
+
+export type RoundSettings = {
+  radiusMeters: number;
+  pointCount: number;
+};
+
+export const DEFAULT_ROUND_SETTINGS: RoundSettings = {
+  radiusMeters: ROUND_RADIUS_METERS,
+  pointCount: POINT_COUNT,
+};
 
 export type RoundPoint = {
   id: string;
@@ -60,32 +72,65 @@ function shuffledQuestions(questions: QuizQuestion[], random: () => number): Qui
   return result;
 }
 
-/** Erzeugt fünf eindeutige Ziele und mischt die Fragen für diese Runde. */
-export function createRoundPoints(
+export function getRoundSettingsError(
+  settings: RoundSettings,
+  availableQuestions: number = exampleQuestions.length,
+): string | null {
+  if (
+    !Number.isFinite(settings.radiusMeters) ||
+    settings.radiusMeters < MIN_ROUND_RADIUS_METERS ||
+    settings.radiusMeters > MAX_ROUND_RADIUS_METERS
+  ) {
+    return `Der Radius muss zwischen ${MIN_ROUND_RADIUS_METERS} und ${MAX_ROUND_RADIUS_METERS} Metern liegen.`;
+  }
+
+  if (
+    !Number.isInteger(settings.pointCount) ||
+    settings.pointCount < 1 ||
+    settings.pointCount > availableQuestions
+  ) {
+    return `Die Anzahl der Fragepunkte muss eine ganze Zahl von 1 bis ${availableQuestions} sein.`;
+  }
+
+  return null;
+}
+
+/** Erzeugt die konfigurierte Anzahl eindeutiger Ziele und mischt die Fragen. */
+export function createRoundPointsWithSettings(
   origin: Coordinate,
+  settings: RoundSettings,
   questionSet: QuizQuestion[] = exampleQuestions,
   random: () => number = Math.random,
 ): RoundPoint[] {
-  if (questionSet.length < POINT_COUNT) {
-    throw new Error(`Für eine Runde werden mindestens ${POINT_COUNT} Fragen benötigt.`);
+  const settingsError = getRoundSettingsError(settings, questionSet.length);
+  if (settingsError) {
+    throw new Error(settingsError);
   }
 
-  const selectedQuestions = shuffledQuestions(questionSet, random).slice(0, POINT_COUNT);
+  const { radiusMeters, pointCount } = settings;
+  const selectedQuestions = shuffledQuestions(questionSet, random).slice(0, pointCount);
+  const minimumDistance = Math.min(
+    MIN_POINT_RADIUS_METERS,
+    Math.max(QUESTION_RADIUS_METERS + 10, radiusMeters * 0.5),
+  );
+  const minimumSeparation = Math.min(
+    MIN_POINT_SEPARATION_METERS,
+    Math.max(QUESTION_RADIUS_METERS + 5, radiusMeters * 0.2),
+  );
   const points: RoundPoint[] = [];
 
-  for (let index = 0; index < POINT_COUNT; index += 1) {
-    let coordinate = destination(origin, MIN_POINT_RADIUS_METERS, random() * Math.PI * 2);
+  for (let index = 0; index < pointCount; index += 1) {
+    let coordinate = destination(origin, minimumDistance, random() * Math.PI * 2);
 
     // Versuche, sehr nah beieinanderliegende Ziele zu vermeiden.
     for (let attempt = 0; attempt < 50; attempt += 1) {
       const distance =
-        MIN_POINT_RADIUS_METERS +
-        random() * (ROUND_RADIUS_METERS - MIN_POINT_RADIUS_METERS);
+        minimumDistance + random() * Math.max(0, radiusMeters - minimumDistance);
       const candidate = destination(origin, distance, random() * Math.PI * 2);
       coordinate = candidate;
       if (
         points.every(
-          (point) => haversine(candidate, point.coordinate) >= MIN_POINT_SEPARATION_METERS,
+          (point) => haversine(candidate, point.coordinate) >= minimumSeparation,
         )
       ) {
         break;
@@ -103,6 +148,15 @@ export function createRoundPoints(
   }
 
   return points;
+}
+
+/** Behält die ursprüngliche Standard-Runde bei. */
+export function createRoundPoints(
+  origin: Coordinate,
+  questionSet: QuizQuestion[] = exampleQuestions,
+  random: () => number = Math.random,
+): RoundPoint[] {
+  return createRoundPointsWithSettings(origin, DEFAULT_ROUND_SETTINGS, questionSet, random);
 }
 
 export function getNearestOpenPoint(
