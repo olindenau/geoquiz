@@ -19,12 +19,19 @@ keine Hintergrund-Standortverfolgung.
 
 - Expo SDK 58 mit TypeScript und Expo Router
 - `react-native-maps` mit `UrlTile`
-- OpenStreetMap-Kacheln: `https://tile.openstreetmap.org/{z}/{x}/{y}.png`
+- OpenTopoMap-Kacheln (OSM- und SRTM-Daten): `https://tile.opentopomap.org/{z}/{x}/{y}.png`
 - `expo-location` für Vordergrund-Standortupdates
 - React Context für den lokalen Spielstand
 
-Die sichtbare Attribution „© OpenStreetMap-Mitwirkende“ muss auf der Karte bleiben.
-OpenStreetMap-Kacheln benötigen eine Internetverbindung.
+Die sichtbare Attribution „Kartendaten: © OpenStreetMap-Mitwirkende, SRTM“ und
+„Kartendarstellung: © OpenTopoMap (CC-BY-SA)“ muss auf der Karte bleiben.
+OpenTopoMap darf in Apps eingebunden werden, verlangt aber diese Namensnennung.
+Massendownloads sind nicht erlaubt. Die Kartenkacheln benötigen eine Internetverbindung.
+
+Die ursprüngliche OSM-Standardquelle `tile.openstreetmap.org` blockt bei Android-
+`UrlTile` generische Bibliotheks-User-Agents. OpenTopoMap ist daher die für dieses
+Expo-Go-MVP gewählte Alternative. Die Kartendaten bleiben OpenStreetMap-/SRTM-Daten;
+der Kartendarstellungsstil ist OpenTopoMap.
 
 ## Setup
 
@@ -116,6 +123,9 @@ npx expo export --platform android
   Erklärung an; der System-Dialog kann je nach Expo-Go-Version abweichenden Text haben.
 - Kartenkacheln und Standortupdates brauchen eine aktive Internet- beziehungsweise
   Mobilfunkverbindung. Offline-Karten sind in V1 nicht enthalten.
+- OpenTopoMap ist ein Freiwilligenprojekt ohne Ausfallsicherheitsgarantie. Für einen
+  produktiven Betrieb mit höheren Zugriffszahlen sollte ein geeigneter Provider oder
+  ein eigener Kachelserver geprüft werden.
 - GPS kann ungenau sein oder einen Fix verzögern. Die App zeigt dann einen Hinweis,
   statt abzustürzen; eine Frage öffnet erst mit ausreichend genauer Position.
 - Zufällige Punkte können im Wasser, auf privatem Grund oder an nicht erreichbaren

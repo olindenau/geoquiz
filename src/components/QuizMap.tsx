@@ -11,7 +11,9 @@ type QuizMapProps = {
   points: RoundPoint[];
 };
 
-const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+// OpenTopoMap nutzt OSM- und SRTM-Daten. Die offizielle OSM-Standardquelle
+// blockt generische Android-UrlTile-User-Agents nach ihrer aktuellen Richtlinie.
+const MAP_TILE_URL = 'https://tile.opentopomap.org/{z}/{x}/{y}.png';
 
 export function QuizMap({ currentLocation, points }: QuizMapProps) {
   if (!currentLocation) {
@@ -41,7 +43,7 @@ export function QuizMap({ currentLocation, points }: QuizMapProps) {
         showsMyLocationButton={false}
         toolbarEnabled={false}
       >
-        <UrlTile urlTemplate={OSM_TILE_URL} maximumZ={19} />
+        <UrlTile urlTemplate={MAP_TILE_URL} maximumZ={17} />
         <Marker coordinate={currentLocation} title="Dein Standort" anchor={{ x: 0.5, y: 0.5 }}>
           <View collapsable={false} style={styles.userLocation} />
         </Marker>
@@ -67,7 +69,12 @@ export function QuizMap({ currentLocation, points }: QuizMapProps) {
         </Text>
       </View>
       <View style={styles.attribution} pointerEvents="none">
-        <Text style={styles.attributionText}>© OpenStreetMap-Mitwirkende</Text>
+        <Text style={styles.attributionText}>
+          Kartendaten: © OpenStreetMap-Mitwirkende, SRTM
+        </Text>
+        <Text style={styles.attributionText}>
+          Kartendarstellung: © OpenTopoMap (CC-BY-SA)
+        </Text>
       </View>
     </View>
   );
@@ -149,6 +156,7 @@ const styles = StyleSheet.create({
     bottom: 6,
     left: 6,
     alignItems: 'flex-end',
+    gap: 2,
   },
   attributionText: {
     color: colors.text,
