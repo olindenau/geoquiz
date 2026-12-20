@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, UrlTile } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,15 @@ import { colors } from '../theme';
 
 export default function ReviewScreen() {
   const { phase, points, settings, origin, movePoint, confirmReview, cancelReview } = useGame();
+
+  useEffect(() => {
+    return () => {
+      // Verlässt der Spieler die Vorschau ohne zu bestätigen oder abzubrechen
+      // (z. B. per Hardware-Zurück), wird der Rundenstart sauber beendet,
+      // damit Fragenverwaltung und Startseiten nicht gesperrt bleiben.
+      cancelReview();
+    };
+  }, [cancelReview]);
 
   if (phase !== 'review' || !origin) {
     return <SafeAreaView style={styles.safeArea} />;
