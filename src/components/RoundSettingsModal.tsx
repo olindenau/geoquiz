@@ -6,7 +6,9 @@ import {
   parseRoundSettings,
   type RoundSettings,
 } from '../lib/round';
+import type { MapViewMode } from '../lib/mapView';
 import { colors } from '../theme';
+import { MapViewSelector } from './MapViewSelector';
 import { PrimaryButton } from './PrimaryButton';
 import { RoundSettingsFields } from './RoundSettingsFields';
 
@@ -14,6 +16,8 @@ type RoundSettingsModalProps = {
   visible: boolean;
   settings: RoundSettings;
   maxPointCount: number;
+  mapView: MapViewMode;
+  onMapViewChange: (value: MapViewMode) => void;
   onClose: () => void;
   onApply: (settings: RoundSettings) => Promise<void>;
 };
@@ -22,6 +26,8 @@ export function RoundSettingsModal({
   visible,
   settings,
   maxPointCount,
+  mapView,
+  onMapViewChange,
   onClose,
   onApply,
 }: RoundSettingsModalProps) {
@@ -76,6 +82,7 @@ export function RoundSettingsModal({
               Beim Übernehmen wird eine neue Runde um deinen aktuellen Standort gestartet. Der
               aktuelle Spielstand wird zurückgesetzt.
             </Text>
+            <MapViewSelector value={mapView} onChange={onMapViewChange} />
             <RoundSettingsFields
               radiusInput={radiusInput}
               pointCountInput={pointCountInput}

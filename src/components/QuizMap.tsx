@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-nativ
 import MapView, { Circle, Marker, UrlTile } from 'react-native-maps';
 
 import { formatDistance, type Coordinate } from '../lib/haversine';
+import type { MapViewMode } from '../lib/mapView';
 import { getNearestOpenPoint, type RoundPoint, type RoundSettings } from '../lib/round';
 import { colors } from '../theme';
 
@@ -11,13 +12,14 @@ type QuizMapProps = {
   currentLocation: Coordinate | null;
   points: RoundPoint[];
   settings: RoundSettings;
+  mapView: MapViewMode;
 };
 
 // OpenTopoMap nutzt OSM- und SRTM-Daten. Die offizielle OSM-Standardquelle
 // blockt generische Android-UrlTile-User-Agents nach ihrer aktuellen Richtlinie.
 const MAP_TILE_URL = 'https://tile.opentopomap.org/{z}/{x}/{y}.png';
 
-export function QuizMap({ origin, currentLocation, points, settings }: QuizMapProps) {
+export function QuizMap({ origin, currentLocation, points, settings, mapView }: QuizMapProps) {
   if (!origin || !currentLocation) {
     return (
       <View style={styles.placeholder}>
@@ -40,22 +42,30 @@ export function QuizMap({ origin, currentLocation, points, settings }: QuizMapPr
     latitudeDelta,
     longitudeDelta,
   };
+  const mapType =
+    mapView === 'satellite'
+      ? 'satellite'
+      : mapView === 'topographic' && Platform.OS === 'android'
+        ? 'none'
+        : 'standard';
 
   return (
     <View style={styles.container}>
       <MapView
         style={StyleSheet.absoluteFill}
         initialRegion={initialRegion}
-        mapType={Platform.OS === 'android' ? 'none' : 'standard'}
+        mapType={mapType}
         showsUserLocation={false}
         showsMyLocationButton={false}
         toolbarEnabled={false}
       >
-        <UrlTile
-          urlTemplate={MAP_TILE_URL}
-          maximumNativeZ={17}
-          maximumZ={20}
-        />
+        {mapView === 'topographic' && (
+          <UrlTile
+            urlTemplate={MAP_TILE_URL}
+            maximumNativeZ={17}
+            maximumZ={20}
+          />
+        )}
         <Circle
           center={origin}
           radius={settings.radiusMeters}
@@ -97,14 +107,22 @@ export function QuizMap({ origin, currentLocation, points, settings }: QuizMapPr
           {nearest ? formatDistance(nearest.distance) : 'Alle Punkte geschafft'}
         </Text>
       </View>
-      <View style={styles.attribution} pointerEvents="none">
-        <Text style={styles.attributionText}>
-          Kartendaten: © OpenStreetMap-Mitwirkende, SRTM
-        </Text>
-        <Text style={styles.attributionText}>
-          Kartendarstellung: © OpenTopoMap (CC-BY-SA)
-        </Text>
-      </View>
+      {mapView === 'topographic' ? (
+        <View style={styles.attribution} pointerEvents="none">
+          <Text style={styles.attributionText}>
+            Kartendaten: © OpenStreetMap-Mitwirkende, SRTM
+          </Text>
+          <Text style={styles.attributionText}>
+            Kartendarstellung: © OpenTopoMap (CC-BY-SA)
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.attribution} pointerEvents="none">
+          <Text style={styles.attributionText}>
+            {Platform.OS === 'android' ? 'Karte: © Google' : 'Karte: © Apple'}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

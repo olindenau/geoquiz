@@ -10,6 +10,7 @@ import { QuizMap } from '../components/QuizMap';
 import { RoundSettingsModal } from '../components/RoundSettingsModal';
 import { ScoreHeader } from '../components/ScoreHeader';
 import { questions } from '../data/questions';
+import type { MapViewMode } from '../lib/mapView';
 import type { RoundSettings } from '../lib/round';
 import { useGame } from '../state/GameContext';
 import { colors } from '../theme';
@@ -18,6 +19,7 @@ export default function GameScreen() {
   const router = useRouter();
   const [watchAttempt, setWatchAttempt] = useState(0);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [mapView, setMapView] = useState<MapViewMode>('topographic');
   const {
     phase,
     origin,
@@ -170,6 +172,7 @@ export default function GameScreen() {
           currentLocation={currentLocation}
           points={points}
           settings={settings}
+          mapView={mapView}
         />
       </View>
       <Text style={styles.hint}>
@@ -188,6 +191,8 @@ export default function GameScreen() {
           visible
           settings={settings}
           maxPointCount={questions.length}
+          mapView={mapView}
+          onMapViewChange={setMapView}
           onClose={() => setSettingsVisible(false)}
           onApply={applySettings}
         />

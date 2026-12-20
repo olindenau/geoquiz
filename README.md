@@ -17,8 +17,10 @@ der letzten beantworteten Frage erscheint das Ergebnis mit der Option „Neue Ru
 Startbildschirm führt.
 
 Während des Spiels öffnet der Menübutton die Rundeneinstellungen. Dort können alle drei Werte
-angepasst werden. Das Übernehmen startet eine neue Runde um den aktuellen Standort und setzt den
-aktuellen Spielstand zurück.
+angepasst und die Kartenansicht zwischen Topografisch, Straßenkarte und Satellit gewechselt werden.
+Das Übernehmen der Rundeneinstellungen startet eine neue Runde um den aktuellen Standort und setzt
+den aktuellen Spielstand zurück. Der Wechsel der Kartenansicht erfolgt sofort und setzt die Runde
+nicht zurück.
 
 Die Runde bleibt bewusst schlicht: kein Backend, kein Highscore und keine
 Hintergrund-Standortverfolgung.
@@ -26,15 +28,17 @@ Hintergrund-Standortverfolgung.
 ## Technik
 
 - Expo SDK 58 mit TypeScript und Expo Router
-- `react-native-maps` mit `UrlTile`
-- OpenTopoMap-Kacheln (OSM- und SRTM-Daten): `https://tile.opentopomap.org/{z}/{x}/{y}.png`
+- `react-native-maps` mit wählbaren Kartenansichten
+- Topografisch: OpenTopoMap-Kacheln (OSM- und SRTM-Daten): `https://tile.opentopomap.org/{z}/{x}/{y}.png`
+- Straßenkarte und Satellit: native Google-/Apple-Kartenansicht
 - `expo-location` für Vordergrund-Standortupdates
 - React Context für den lokalen Spielstand
 
-Die sichtbare Attribution „Kartendaten: © OpenStreetMap-Mitwirkende, SRTM“ und
-„Kartendarstellung: © OpenTopoMap (CC-BY-SA)“ muss auf der Karte bleiben.
-OpenTopoMap darf in Apps eingebunden werden, verlangt aber diese Namensnennung.
-Massendownloads sind nicht erlaubt. Die Kartenkacheln benötigen eine Internetverbindung.
+In der topografischen Ansicht müssen die sichtbaren Attributionen „Kartendaten: ©
+OpenStreetMap-Mitwirkende, SRTM“ und „Kartendarstellung: © OpenTopoMap (CC-BY-SA)“ auf der Karte
+bleiben. OpenTopoMap darf in Apps eingebunden werden, verlangt aber diese Namensnennung.
+Massendownloads sind nicht erlaubt. Bei den nativen Ansichten wird der jeweilige Provider-Hinweis
+angezeigt. Alle Karten benötigen eine Internetverbindung.
 
 Die ursprüngliche OSM-Standardquelle `tile.openstreetmap.org` blockt bei Android-
 `UrlTile` generische Bibliotheks-User-Agents. OpenTopoMap ist daher die für dieses
@@ -139,6 +143,8 @@ npx expo export --platform android
 - Expo Go enthält nur seine mitgelieferten nativen Module. Falls eine Expo-Go-Version
   `react-native-maps` oder `expo-location` nicht mitbringt, ist ein Development Build
   nötig, beispielsweise mit `npx expo run:android` oder EAS Build.
+- Für einen eigenständigen Android-Build mit nativer Google-Kartenansicht wird ein
+  Google-Maps-API-Key benötigt. In Expo Go ist dafür keine zusätzliche Einrichtung nötig.
 - Native Einstellungen aus `app.json` werden in Expo Go nicht wie in einem eigenen
   Build angewendet. Die App zeigt vor der Standortanfrage zusätzlich eine eigene
   Erklärung an; der System-Dialog kann je nach Expo-Go-Version abweichenden Text haben.
