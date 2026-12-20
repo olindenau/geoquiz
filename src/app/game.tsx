@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -9,10 +9,11 @@ import { QuestionDialog } from '../components/QuestionDialog';
 import { QuizMap } from '../components/QuizMap';
 import { RoundSettingsModal } from '../components/RoundSettingsModal';
 import { ScoreHeader } from '../components/ScoreHeader';
-import { questions } from '../data/questions';
 import type { MapViewMode } from '../lib/mapView';
+import { filterQuestions } from '../lib/questionSelection';
 import type { RoundSettings } from '../lib/round';
 import { useGame } from '../state/GameContext';
+import { useQuestions } from '../state/QuestionContext';
 import { colors } from '../theme';
 
 export default function GameScreen() {
@@ -20,6 +21,7 @@ export default function GameScreen() {
   const [watchAttempt, setWatchAttempt] = useState(0);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [mapView, setMapView] = useState<MapViewMode>('topographic');
+  const [heading, setHeading] = useState<number | null>(null);
   const {
     phase,
     origin,
@@ -31,17 +33,23 @@ export default function GameScreen() {
     correctCount,
     error,
     startRound,
+    endRound,
     updateLocation,
     answerQuestion,
     closeQuestion,
     reportLocationError,
     clearError,
   } = useGame();
+  const { questions, selectedCategories, questionLanguage } = useQuestions();
 
   const activePoint = activePointId
     ? points.find((point) => point.id === activePointId) ?? null
     : null;
   const answeredCount = points.filter((point) => point.answered).length;
+  const availableQuestionCount = filterQuestions(questions, {
+    categories: selectedCategories,
+    language: questionLanguage,
+  }).length;
   const mapKey = origin
     ? `${origin.latitude}-${origin.longitude}-${settings.radiusMeters}-${settings.pointCount}-${settings.questionRadiusMeters}`
     : 'map-placeholder';
@@ -109,6 +117,40 @@ export default function GameScreen() {
     };
   }, [phase, points.length, updateLocation, reportLocationError, watchAttempt]);
 
+  useEffect(() => {
+    if (phase !== 'playing') {
+      return;
+    }
+
+    let cancelled = false;
+    let subscription: Location.LocationSubscription | null = null;
+    void Location.watchHeadingAsync((reading) => {
+      if (cancelled) {
+        return;
+      }
+      const value = reading.trueHeading >= 0 ? reading.trueHeading : reading.magHeading;
+      setHeading(value >= 0 ? value : null);
+    })
+      .then((nextSubscription) => {
+        if (cancelled) {
+          nextSubscription.remove();
+        } else {
+          subscription = nextSubscription;
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          // Ohne Kompass bleibt die einfache Positionsmarkierung sichtbar.
+          setHeading(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      subscription?.remove();
+    };
+  }, [phase]);
+
   const retryUpdates = () => {
     clearError();
     setWatchAttempt((attempt) => attempt + 1);
@@ -120,6 +162,30 @@ export default function GameScreen() {
     if (!started) {
       router.replace('/');
     }
+  };
+
+  const changeMapView = (value: MapViewMode) => {
+    setMapView(value);
+    // Die Runde und ihr Spielstand bleiben unverändert.
+    setSettingsVisible(false);
+  };
+
+  const confirmEndRound = () => {
+    Alert.alert(
+      'Spiel beenden?',
+      'Das aktuelle Ergebnis wird angezeigt. Du kannst danach eine neue Runde starten.',
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Spiel beenden',
+          style: 'destructive',
+          onPress: () => {
+            setSettingsVisible(false);
+            endRound();
+          },
+        },
+      ],
+    );
   };
 
   if (phase === 'idle') {
@@ -137,7 +203,7 @@ export default function GameScreen() {
     return (
       <SafeAreaView style={styles.messageScreen}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.messageText}>Dein Standort wird gesucht …</Text>
+        <Text style={styles.messageText}>Standort und Fragepunkte werden vorbereitet …</Text>
       </SafeAreaView>
     );
   }
@@ -173,10 +239,11 @@ export default function GameScreen() {
           points={points}
           settings={settings}
           mapView={mapView}
+          heading={phase === 'playing' ? heading : null}
         />
       </View>
       <Text style={styles.hint}>
-        Gehe zu einem roten ?-Punkt. Unter {settings.questionRadiusMeters} m öffnet sich die Frage.
+        Gehe zu einem farbigen ?-Punkt. Unter {settings.questionRadiusMeters} m öffnet sich die Frage.
       </Text>
       {activePoint && (
         <QuestionDialog
@@ -190,11 +257,16 @@ export default function GameScreen() {
         <RoundSettingsModal
           visible
           settings={settings}
-          maxPointCount={questions.length}
+          maxPointCount={availableQuestionCount}
           mapView={mapView}
-          onMapViewChange={setMapView}
+          onMapViewChange={changeMapView}
           onClose={() => setSettingsVisible(false)}
           onApply={applySettings}
+          onEndRound={confirmEndRound}
+          onOpenQuestions={() => {
+            setSettingsVisible(false);
+            router.push('/questions');
+          }}
         />
       )}
     </SafeAreaView>

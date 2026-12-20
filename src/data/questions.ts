@@ -3,12 +3,19 @@ export type QuizQuestion = {
   question: string;
   answers: [string, string, string, string];
   correctIndex: number;
-  bibleRef: string;
+  /** Optional für nichtbibelsche Themen; bei Bibelfragen bitte ausfüllen. */
+  bibleRef?: string;
+  /** fachlicher Themenbereich, z. B. "Altes Testament" */
+  category: string;
+  /** ISO-Sprachkürzel, z. B. "de" oder "en" */
+  language: string;
+  /** Mit der App gelieferte Fragen können nur abgewählt, nicht gelöscht werden. */
+  isBuiltIn?: boolean;
 };
 
 /**
- * Beispiel Fragen für die erste Runde.
- * Für eigene Fragen einfach diesen Array erweitern oder ersetzen.
+ * Mit der App gelieferte Beispielfragen.
+ * Eigene Fragen werden im Fragen-Menü importiert und lokal gespeichert.
  */
 export const questions: QuizQuestion[] = [
   {
@@ -17,6 +24,9 @@ export const questions: QuizQuestion[] = [
     answers: ['Noah', 'Abraham', 'Mose', 'David'],
     correctIndex: 0,
     bibleRef: '1. Mose 6–9',
+    category: 'Altes Testament',
+    language: 'de',
+    isBuiltIn: true,
   },
   {
     id: 'jona-fisch',
@@ -24,6 +34,9 @@ export const questions: QuizQuestion[] = [
     answers: ['Daniel', 'Paulus', 'Jona', 'Petrus'],
     correctIndex: 2,
     bibleRef: 'Jona 1,17',
+    category: 'Altes Testament',
+    language: 'de',
+    isBuiltIn: true,
   },
   {
     id: 'david-goliat',
@@ -31,6 +44,9 @@ export const questions: QuizQuestion[] = [
     answers: ['Salomon', 'David', 'Samuel', 'Saul'],
     correctIndex: 1,
     bibleRef: '1. Samuel 17',
+    category: 'Altes Testament',
+    language: 'de',
+    isBuiltIn: true,
   },
   {
     id: 'mose-nil',
@@ -38,6 +54,9 @@ export const questions: QuizQuestion[] = [
     answers: ['Jona', 'Mose', 'Noah', 'David'],
     correctIndex: 1,
     bibleRef: '2. Mose 2,1–10',
+    category: 'Altes Testament',
+    language: 'de',
+    isBuiltIn: true,
   },
   {
     id: 'jesus-sturm',
@@ -45,5 +64,8 @@ export const questions: QuizQuestion[] = [
     answers: ['Mose', 'Noah', 'David', 'Jesus'],
     correctIndex: 3,
     bibleRef: 'Markus 4,35–41',
+    category: 'Neues Testament',
+    language: 'de',
+    isBuiltIn: true,
   },
 ];

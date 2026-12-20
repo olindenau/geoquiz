@@ -101,6 +101,10 @@ export function getRoundSettingsError(
     return `Der Spielfeld-Radius muss zwischen ${MIN_ROUND_RADIUS_METERS} und ${MAX_ROUND_RADIUS_METERS} Metern liegen.`;
   }
 
+  if (availableQuestions < 1) {
+    return 'Für diese Sprache und Kategorieauswahl sind keine Fragen vorhanden.';
+  }
+
   if (
     !Number.isInteger(settings.pointCount) ||
     settings.pointCount < 1 ||

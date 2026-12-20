@@ -1,9 +1,17 @@
 import React from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from 'react-native';
 import MapView, { Circle, Marker, UrlTile } from 'react-native-maps';
 
+import { getCategoryColor, withAlpha } from '../lib/categories';
 import { formatDistance, type Coordinate } from '../lib/haversine';
-import type { MapViewMode } from '../lib/mapView';
+import { MAP_TILE_CONFIG, type MapViewMode } from '../lib/mapView';
 import { getNearestOpenPoint, type RoundPoint, type RoundSettings } from '../lib/round';
 import { colors } from '../theme';
 
@@ -13,13 +21,21 @@ type QuizMapProps = {
   points: RoundPoint[];
   settings: RoundSettings;
   mapView: MapViewMode;
+  /** Himmelsrichtung in Grad aus Location.watchHeadingAsync. */
+  heading?: number | null;
 };
 
-// OpenTopoMap nutzt OSM- und SRTM-Daten. Die offizielle OSM-Standardquelle
-// blockt generische Android-UrlTile-User-Agents nach ihrer aktuellen Richtlinie.
-const MAP_TILE_URL = 'https://tile.opentopomap.org/{z}/{x}/{y}.png';
+export function QuizMap({
+  origin,
+  currentLocation,
+  points,
+  settings,
+  mapView,
+  heading = null,
+}: QuizMapProps) {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
 
-export function QuizMap({ origin, currentLocation, points, settings, mapView }: QuizMapProps) {
   if (!origin || !currentLocation) {
     return (
       <View style={styles.placeholder}>
@@ -42,12 +58,10 @@ export function QuizMap({ origin, currentLocation, points, settings, mapView }: 
     latitudeDelta,
     longitudeDelta,
   };
-  const mapType =
-    mapView === 'satellite'
-      ? 'satellite'
-      : mapView === 'topographic' && Platform.OS === 'android'
-        ? 'none'
-        : 'standard';
+  const mapType = Platform.OS === 'android' ? 'none' : 'standard';
+  const tile = MAP_TILE_CONFIG[mapView];
+  const playStroke = isDark ? 'rgba(147, 197, 253, 0.95)' : 'rgba(11, 95, 255, 0.72)';
+  const playFill = isDark ? 'rgba(96, 165, 250, 0.20)' : 'rgba(11, 95, 255, 0.10)';
 
   return (
     <View style={styles.container}>
@@ -59,70 +73,86 @@ export function QuizMap({ origin, currentLocation, points, settings, mapView }: 
         showsMyLocationButton={false}
         toolbarEnabled={false}
       >
-        {mapView === 'topographic' && (
-          <UrlTile
-            urlTemplate={MAP_TILE_URL}
-            maximumNativeZ={17}
-            maximumZ={20}
-          />
-        )}
+        <UrlTile
+          key={mapView}
+          urlTemplate={tile.url}
+          maximumNativeZ={17}
+          maximumZ={20}
+        />
         <Circle
           center={origin}
           radius={settings.radiusMeters}
-          fillColor="rgba(11, 95, 255, 0.08)"
-          strokeColor="rgba(11, 95, 255, 0.45)"
-          strokeWidth={2}
+          fillColor={playFill}
+          strokeColor={playStroke}
+          strokeWidth={3}
         />
-        {points.map((point) => (
-          <Circle
-            key={`question-circle-${point.id}`}
-            center={point.coordinate}
-            radius={settings.questionRadiusMeters}
-            fillColor={point.answered ? 'rgba(6, 118, 71, 0.08)' : 'rgba(180, 35, 24, 0.08)'}
-            strokeColor={point.answered ? 'rgba(6, 118, 71, 0.45)' : 'rgba(180, 35, 24, 0.45)'}
-            strokeWidth={2}
-          />
-        ))}
+        {points.map((point) => {
+          const categoryColor = getCategoryColor(point.question.category);
+          return (
+            <Circle
+              key={`question-circle-${point.id}`}
+              center={point.coordinate}
+              radius={settings.questionRadiusMeters}
+              fillColor={withAlpha(categoryColor, point.answered ? 0.07 : isDark ? 0.24 : 0.15)}
+              strokeColor={withAlpha(categoryColor, point.answered ? 0.45 : isDark ? 1 : 0.85)}
+              strokeWidth={point.answered ? 2 : 3}
+            />
+          );
+        })}
         <Marker coordinate={currentLocation} title="Dein Standort" anchor={{ x: 0.5, y: 0.5 }}>
-          <View collapsable={false} style={styles.userLocation} />
+          <View collapsable={false} style={styles.userLocationContainer}>
+            {heading === null || heading === undefined ? (
+              <View style={styles.userLocation} />
+            ) : (
+              <Text
+                accessibilityLabel={`Handyorientierung ${Math.round(heading)} Grad`}
+                style={[styles.headingArrow, { transform: [{ rotate: `${heading}deg` }] }]}
+              >
+                ▲
+              </Text>
+            )}
+          </View>
         </Marker>
-        {points.map((point) => (
-          <Marker
-            key={`${point.id}-${point.answered}`}
-            coordinate={point.coordinate}
-            title={point.answered ? 'Punkt geschafft' : 'Quizpunkt'}
-            anchor={{ x: 0.5, y: 0.5 }}
-          >
-            <View
-              collapsable={false}
-              style={[styles.marker, point.answered ? styles.markerDone : styles.markerOpen]}
+        {points.map((point) => {
+          const categoryColor = getCategoryColor(point.question.category);
+          return (
+            <Marker
+              key={`${point.id}-${point.answered}`}
+              coordinate={point.coordinate}
+              title={point.answered ? 'Punkt geschafft' : point.question.category}
+              anchor={{ x: 0.5, y: 0.5 }}
             >
-              <Text style={styles.markerText}>{point.answered ? '✓' : '?'}</Text>
-            </View>
-          </Marker>
-        ))}
+              <View
+                collapsable={false}
+                style={[
+                  styles.marker,
+                  point.answered ? styles.markerDone : { backgroundColor: categoryColor },
+                ]}
+              >
+                <Text style={styles.markerText}>{point.answered ? '✓' : '?'}</Text>
+              </View>
+            </Marker>
+          );
+        })}
       </MapView>
       <View style={styles.distanceBadge} pointerEvents="none">
         <Text style={styles.distanceText}>
           {nearest ? formatDistance(nearest.distance) : 'Alle Punkte geschafft'}
         </Text>
       </View>
-      {mapView === 'topographic' ? (
-        <View style={styles.attribution} pointerEvents="none">
-          <Text style={styles.attributionText}>
-            Kartendaten: © OpenStreetMap-Mitwirkende, SRTM
+      <View style={styles.attribution} pointerEvents="none">
+        {tile.attribution.map((line) => (
+          <Text
+            key={line}
+            style={[
+              styles.attributionText,
+              isDark && styles.attributionTextDark,
+            ]}
+          >
+            {line}
           </Text>
-          <Text style={styles.attributionText}>
-            Kartendarstellung: © OpenTopoMap (CC-BY-SA)
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.attribution} pointerEvents="none">
-          <Text style={styles.attributionText}>
-            {Platform.OS === 'android' ? 'Karte: © Google' : 'Karte: © Apple'}
-          </Text>
-        </View>
-      )}
+        ))}
+      </View>
     </View>
   );
 }
@@ -152,6 +182,14 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 17,
   },
+  userLocationContainer: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+  },
   userLocation: {
     width: 26,
     height: 26,
@@ -159,6 +197,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderWidth: 4,
     borderColor: colors.white,
+  },
+  headingArrow: {
+    color: colors.primaryDark,
+    fontSize: 32,
+    lineHeight: 36,
+    fontWeight: '900',
   },
   marker: {
     width: 46,
@@ -168,9 +212,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 3,
     borderColor: colors.white,
-  },
-  markerOpen: {
-    backgroundColor: colors.danger,
   },
   markerDone: {
     backgroundColor: colors.success,
@@ -211,5 +252,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     paddingHorizontal: 5,
     paddingVertical: 2,
+  },
+  attributionTextDark: {
+    color: colors.white,
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
   },
 });

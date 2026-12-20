@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 export const colors = {
   background: '#F4F7FB',
   surface: '#FFFFFF',
@@ -15,5 +17,12 @@ export const colors = {
   white: '#FFFFFF',
   overlay: 'rgba(16, 42, 67, 0.65)',
 } as const;
+
+/** Ein Systemfont für Felder, Buttons und Beschriftungen auf beiden Plattformen. */
+export const appFontFamily = Platform.select({
+  ios: 'System',
+  android: 'sans-serif',
+  default: 'System',
+});
 
 export const minimumButtonHeight = 52;

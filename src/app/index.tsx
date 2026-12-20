@@ -5,17 +5,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
 import { RoundSettingsFields } from '../components/RoundSettingsFields';
-import { questions } from '../data/questions';
 import {
   DEFAULT_ROUND_SETTINGS,
   getRoundSettingsError,
   parseRoundSettings,
 } from '../lib/round';
+import { filterQuestions } from '../lib/questionSelection';
 import { useGame } from '../state/GameContext';
+import { useQuestions } from '../state/QuestionContext';
 import { colors } from '../theme';
 
 export default function StartScreen() {
   const { startRound, isStarting, error, clearError } = useGame();
+  const {
+    questions,
+    selectedCategories,
+    questionLanguage,
+    isLoaded,
+  } = useQuestions();
   const [radiusInput, setRadiusInput] = useState(String(DEFAULT_ROUND_SETTINGS.radiusMeters));
   const [pointCountInput, setPointCountInput] = useState(
     String(DEFAULT_ROUND_SETTINGS.pointCount),
@@ -25,14 +32,26 @@ export default function StartScreen() {
   );
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  const availableQuestionCount = filterQuestions(questions, {
+    categories: selectedCategories,
+    language: questionLanguage,
+  }).length;
+
+  const readSettings = () => {
+    const settings = parseRoundSettings(radiusInput, pointCountInput, questionRadiusInput);
+    const settingsError = getRoundSettingsError(settings, availableQuestionCount);
+    if (settingsError) {
+      setValidationError(settingsError);
+      return null;
+    }
+    return settings;
+  };
+
   const handleStart = async () => {
     clearError();
     setValidationError(null);
-
-    const settings = parseRoundSettings(radiusInput, pointCountInput, questionRadiusInput);
-    const settingsError = getRoundSettingsError(settings, questions.length);
-    if (settingsError) {
-      setValidationError(settingsError);
+    const settings = readSettings();
+    if (!settings) {
       return;
     }
 
@@ -42,20 +61,25 @@ export default function StartScreen() {
     }
   };
 
-  const updateRadius = (value: string) => {
-    setRadiusInput(value);
-    setValidationError(null);
+  const openLocationPicker = () => {
     clearError();
+    setValidationError(null);
+    const settings = readSettings();
+    if (!settings) {
+      return;
+    }
+    router.push({
+      pathname: '/location-picker',
+      params: {
+        radius: String(settings.radiusMeters),
+        pointCount: String(settings.pointCount),
+        questionRadius: String(settings.questionRadiusMeters),
+      },
+    });
   };
 
-  const updatePointCount = (value: string) => {
-    setPointCountInput(value);
-    setValidationError(null);
-    clearError();
-  };
-
-  const updateQuestionRadius = (value: string) => {
-    setQuestionRadiusInput(value);
+  const updateValue = (setter: (value: string) => void, value: string) => {
+    setter(value);
     setValidationError(null);
     clearError();
   };
@@ -67,26 +91,38 @@ export default function StartScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>GeoQuiz</Text>
         <Text style={styles.description}>
-          Laufe zu geheimen Punkten auf der Karte und beantworte an jedem Punkt eine Bibelfrage.
+          Laufe zu geheimen Punkten auf der Karte und beantworte an jedem Punkt eine Frage.
         </Text>
         <RoundSettingsFields
           radiusInput={radiusInput}
           pointCountInput={pointCountInput}
           questionRadiusInput={questionRadiusInput}
-          maxPointCount={questions.length}
-          disabled={isStarting}
-          onRadiusChange={updateRadius}
-          onPointCountChange={updatePointCount}
-          onQuestionRadiusChange={updateQuestionRadius}
+          maxPointCount={availableQuestionCount}
+          disabled={isStarting || !isLoaded}
+          onRadiusChange={(value) => updateValue(setRadiusInput, value)}
+          onPointCountChange={(value) => updateValue(setPointCountInput, value)}
+          onQuestionRadiusChange={(value) => updateValue(setQuestionRadiusInput, value)}
         />
         <Text style={styles.hint}>
-          Für kurze Tests zum Beispiel 100 m und 1–3 Punkte. Der Fragenradius steuert, ab wann eine
-          Frage öffnet.
+          Fragensprache: {questionLanguage} · {selectedCategories.length} Kategorien aktiv ·{' '}
+          {availableQuestionCount} Fragen verfügbar
         </Text>
         <PrimaryButton
-          label={isStarting ? 'Standort wird gesucht …' : 'Runde starten'}
+          label={isStarting ? 'Runde wird vorbereitet …' : 'Runde starten'}
           onPress={handleStart}
-          disabled={isStarting}
+          disabled={isStarting || !isLoaded}
+        />
+        <PrimaryButton
+          label="Startpunkt auf Karte wählen"
+          variant="secondary"
+          onPress={openLocationPicker}
+          disabled={isStarting || !isLoaded}
+        />
+        <PrimaryButton
+          label="Fragen & Kategorien"
+          variant="secondary"
+          onPress={() => router.push('/questions')}
+          disabled={!isLoaded}
         />
         {displayedError && (
           <Text accessibilityLiveRegion="polite" style={styles.error}>
@@ -107,7 +143,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
-    gap: 20,
+    gap: 16,
   },
   title: {
     color: colors.primaryDark,

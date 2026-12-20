@@ -10,16 +10,19 @@ import React, {
 import { Alert } from 'react-native';
 
 import type { Coordinate } from '../lib/haversine';
+import { GeoValidationError, createGeoValidatedRoundPoints } from '../lib/geoValidation';
 import {
   DEFAULT_ROUND_SETTINGS,
-  createRoundPointsWithSettings,
   getNearestOpenPoint,
   getRoundSettingsError,
   type RoundPoint,
   type RoundSettings,
 } from '../lib/round';
+import { QuestionSelectionError, selectQuestionsForRound } from '../lib/questionSelection';
+import { useQuestions } from './QuestionContext';
 
 export type GamePhase = 'idle' | 'locating' | 'playing' | 'finished';
+export type RoundEndReason = 'completed' | 'manual' | null;
 
 type GameState = {
   phase: GamePhase;
@@ -32,10 +35,12 @@ type GameState = {
   correctCount: number;
   error: string | null;
   isStarting: boolean;
+  endReason: RoundEndReason;
 };
 
 type GameContextValue = GameState & {
-  startRound: (settings: RoundSettings) => Promise<boolean>;
+  startRound: (settings: RoundSettings, originOverride?: Coordinate) => Promise<boolean>;
+  endRound: () => void;
   updateLocation: (coordinate: Coordinate, accuracy?: number | null) => void;
   answerQuestion: (answerIndex: number) => void;
   closeQuestion: () => void;
@@ -54,6 +59,7 @@ const initialState: GameState = {
   correctCount: 0,
   error: null,
   isStarting: false,
+  endReason: null,
 };
 
 const GameContext = createContext<GameContextValue | undefined>(undefined);
@@ -98,7 +104,6 @@ async function requestLocationAccess(): Promise<boolean> {
 }
 
 function locationErrorMessage(error: unknown): string {
-  // Der technische Fehler wird nicht an Kinder oder Spieler weitergereicht.
   if (error instanceof Error) {
     return 'Der Standort konnte nicht ermittelt werden. Bitte aktiviere die Ortungsdienste und versuche es erneut.';
   }
@@ -107,59 +112,98 @@ function locationErrorMessage(error: unknown): string {
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GameState>(initialState);
+  const { questions, selectedCategories, questionLanguage } = useQuestions();
 
-  const startRound = useCallback(async (settings: RoundSettings): Promise<boolean> => {
-    const settingsError = getRoundSettingsError(settings);
-    if (settingsError) {
-      setState({ ...initialState, error: settingsError });
-      return false;
-    }
-
-    setState({ ...initialState, phase: 'locating', isStarting: true, settings });
-
-    try {
-      const granted = await requestLocationAccess();
-      if (!granted) {
+  const startRound = useCallback(
+    async (settings: RoundSettings, originOverride?: Coordinate): Promise<boolean> => {
+      if (questions.length === 0) {
         setState({
           ...initialState,
           settings,
-          error:
-            'Ohne Standortfreigabe kann GeoQuiz nicht starten. Erlaube die Standortnutzung und versuche es erneut.',
+          error: 'Es sind keine Fragen für die aktuelle Auswahl vorhanden. Bitte passe Fragen und Kategorien an.',
         });
         return false;
       }
 
-      const position = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      const origin: Coordinate = {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-      };
-      const points = createRoundPointsWithSettings(origin, settings);
+      const settingsError = getRoundSettingsError(settings, questions.length);
+      if (settingsError) {
+        setState({ ...initialState, settings, error: settingsError });
+        return false;
+      }
 
-      setState({
-        phase: 'playing',
-        origin,
-        currentLocation: origin,
-        settings,
-        points,
+      setState({ ...initialState, phase: 'locating', isStarting: true, settings });
+
+      try {
+        const granted = await requestLocationAccess();
+        if (!granted) {
+          setState({
+            ...initialState,
+            settings,
+            error:
+              'Ohne Standortfreigabe kann GeoQuiz nicht starten. Erlaube die Standortnutzung und versuche es erneut.',
+          });
+          return false;
+        }
+
+        const position = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        const currentPosition: Coordinate = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        };
+        // Bei manueller Auswahl dient der gewählte Punkt als anfängliche Position.
+        const origin = originOverride ?? currentPosition;
+        const selectedQuestions = selectQuestionsForRound(questions, settings.pointCount, {
+          categories: selectedCategories,
+          language: questionLanguage,
+        });
+        const points = await createGeoValidatedRoundPoints(origin, settings, selectedQuestions);
+
+        setState({
+          phase: 'playing',
+          origin,
+          currentLocation: origin,
+          settings,
+          points,
+          activePointId: null,
+          selectedAnswerIndex: null,
+          correctCount: 0,
+          error: null,
+          isStarting: false,
+          endReason: null,
+        });
+        return true;
+      } catch (error) {
+        const message =
+          error instanceof QuestionSelectionError || error instanceof GeoValidationError
+            ? error.message
+            : locationErrorMessage(error);
+        setState((previous) => ({
+          ...previous,
+          phase: 'idle',
+          isStarting: false,
+          error: message,
+        }));
+        return false;
+      }
+    },
+    [questions, selectedCategories, questionLanguage],
+  );
+
+  const endRound = useCallback(() => {
+    setState((previous) => {
+      if (previous.phase !== 'playing') {
+        return previous;
+      }
+      return {
+        ...previous,
+        phase: 'finished',
         activePointId: null,
         selectedAnswerIndex: null,
-        correctCount: 0,
-        error: null,
-        isStarting: false,
-      });
-      return true;
-    } catch (error) {
-      setState((previous) => ({
-        ...previous,
-        phase: 'idle',
-        isStarting: false,
-        error: locationErrorMessage(error),
-      }));
-      return false;
-    }
+        endReason: 'manual',
+      };
+    });
   }, []);
 
   const updateLocation = useCallback((coordinate: Coordinate, accuracy?: number | null) => {
@@ -231,6 +275,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         activePointId: null,
         selectedAnswerIndex: null,
         phase: allAnswered ? 'finished' : 'playing',
+        endReason: allAnswered ? 'completed' : previous.endReason,
       };
     });
   }, []);
@@ -247,13 +292,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
     () => ({
       ...state,
       startRound,
+      endRound,
       updateLocation,
       answerQuestion,
       closeQuestion,
       reportLocationError,
       clearError,
     }),
-    [state, startRound, updateLocation, answerQuestion, closeQuestion, reportLocationError, clearError],
+    [
+      state,
+      startRound,
+      endRound,
+      updateLocation,
+      answerQuestion,
+      closeQuestion,
+      reportLocationError,
+      clearError,
+    ],
   );
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
@@ -266,4 +321,3 @@ export function useGame(): GameContextValue {
   }
   return context;
 }
-

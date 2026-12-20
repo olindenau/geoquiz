@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, minimumButtonHeight } from '../theme';
+import { appFontFamily, colors, minimumButtonHeight } from '../theme';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
@@ -74,6 +74,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.white,
+    fontFamily: appFontFamily,
     fontSize: 18,
     fontWeight: '700',
     textAlign: 'center',

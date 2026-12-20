@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import type { MapViewMode } from '../lib/mapView';
 import {
   getRoundSettingsError,
   parseRoundSettings,
   type RoundSettings,
 } from '../lib/round';
-import type { MapViewMode } from '../lib/mapView';
 import { colors } from '../theme';
 import { MapViewSelector } from './MapViewSelector';
 import { PrimaryButton } from './PrimaryButton';
@@ -20,6 +20,8 @@ type RoundSettingsModalProps = {
   onMapViewChange: (value: MapViewMode) => void;
   onClose: () => void;
   onApply: (settings: RoundSettings) => Promise<void>;
+  onEndRound: () => void;
+  onOpenQuestions: () => void;
 };
 
 export function RoundSettingsModal({
@@ -30,6 +32,8 @@ export function RoundSettingsModal({
   onMapViewChange,
   onClose,
   onApply,
+  onEndRound,
+  onOpenQuestions,
 }: RoundSettingsModalProps) {
   const [radiusInput, setRadiusInput] = useState(String(settings.radiusMeters));
   const [pointCountInput, setPointCountInput] = useState(String(settings.pointCount));
@@ -77,12 +81,16 @@ export function RoundSettingsModal({
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Text style={styles.title}>Rundeneinstellungen</Text>
-            <Text style={styles.description}>
-              Beim Übernehmen wird eine neue Runde um deinen aktuellen Standort gestartet. Der
-              aktuelle Spielstand wird zurückgesetzt.
-            </Text>
+            <Text style={styles.title}>Menü</Text>
             <MapViewSelector value={mapView} onChange={onMapViewChange} />
+            <Text style={styles.description}>
+              Die Kartenansicht wechselt sofort, ohne die laufende Runde neu zu starten.
+            </Text>
+            <Text style={styles.sectionTitle}>Neue Runde</Text>
+            <Text style={styles.description}>
+              Beim Übernehmen werden die Werte geändert und eine neue Runde um deinen aktuellen
+              Standort gestartet. Der aktuelle Spielstand wird zurückgesetzt.
+            </Text>
             <RoundSettingsFields
               radiusInput={radiusInput}
               pointCountInput={pointCountInput}
@@ -97,6 +105,18 @@ export function RoundSettingsModal({
             <PrimaryButton
               label={isApplying ? 'Runde wird gestartet …' : 'Neue Runde starten'}
               onPress={handleApply}
+              disabled={isApplying}
+            />
+            <PrimaryButton
+              label="Fragen & Kategorien"
+              variant="secondary"
+              onPress={onOpenQuestions}
+              disabled={isApplying}
+            />
+            <PrimaryButton
+              label="Spiel beenden"
+              variant="danger"
+              onPress={onEndRound}
               disabled={isApplying}
             />
             <PrimaryButton
@@ -137,6 +157,11 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 28,
     fontWeight: '900',
+  },
+  sectionTitle: {
+    color: colors.text,
+    fontSize: 21,
+    fontWeight: '800',
   },
   description: {
     color: colors.muted,

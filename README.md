@@ -1,49 +1,174 @@
 # GeoQuiz MVP
 
-GeoQuiz ist ein Android-MVP einer Outdoor-Quiz-App mit Expo, React Native und TypeScript.
-Die App ist für Sonntagsschulkinder etwa im Alter von 8–10 Jahren und für Erwachsene gedacht,
-die beim Spazieren eine kleine Herausforderung suchen.
+GeoQuiz ist eine Outdoor-Quiz-App mit Expo, React Native und TypeScript. Die App ist für
+Sonntagsschulkinder etwa im Alter von 8–10 Jahren und für Erwachsene gedacht, die beim
+Spazieren eine kleine Herausforderung suchen.
 
 ## Spielprinzip
 
-Vor „Runde starten“ können Spielfeld-Radius, Anzahl der Fragepunkte und Fragenradius angegeben
-werden. Standard sind 1200 Meter, fünf Punkte und 30 Meter; für kurze Tests sind auch kleinere
-Werte möglich. Danach wird die aktuelle Position ermittelt und die konfigurierte Anzahl zufälliger
-Zielpunkte im Umkreis erzeugt. Auf der Karte sind der eigene Standort, die Zielpunkte, ein blauer
-Spielfeldkreis um den Startpunkt und farbige Kreise um die Fragepunkte sichtbar. Sobald der
-Spieler weniger als den konfigurierten Fragenradius an einen noch offenen Punkt herantritt, öffnet
-sich eine Multiple-Choice-Frage mit vier Antworten. Eine richtige Antwort gibt einen Punkt. Nach
-der letzten beantworteten Frage erscheint das Ergebnis mit der Option „Neue Runde“, die zurück zum
-Startbildschirm führt.
+Auf dem Startbildschirm können Spielfeld-Radius, Anzahl der Fragepunkte und Fragenradius
+angegeben werden. Standard sind 1200 Meter, fünf Punkte und 30 Meter; für kurze Tests sind
+auch kleinere Werte möglich. Die drei Felder haben gleich große Eingabebereiche und verwenden
+dasselbe Systemfont-Layout.
 
-Während des Spiels öffnet der Menübutton die Rundeneinstellungen. Dort können alle drei Werte
-angepasst und die Kartenansicht zwischen Topografisch, Straßenkarte und Satellit gewechselt werden.
-Das Übernehmen der Rundeneinstellungen startet eine neue Runde um den aktuellen Standort und setzt
-den aktuellen Spielstand zurück. Der Wechsel der Kartenansicht erfolgt sofort und setzt die Runde
-nicht zurück.
+Die Runde startet entweder um der aktuellen GPS-Position oder um einem selbst auf der Karte
+gewählten Startpunkt. Dazu auf „Startpunkt auf Karte wählen“ tippen, einen Punkt auf der Karte
+antippen und „Hier starten“ wählen. Der blaue Kreis zeigt den gewählten Spielfeldradius.
 
-Die Runde bleibt bewusst schlicht: kein Backend, kein Highscore und keine
-Hintergrund-Standortverfolgung.
+Um den Startpunkt werden zufällige Zielpunkte erzeugt. Auf der Karte sind der eigene Standort,
+die Zielpunkte, der Spielfeldkreis und farbige Kreise um die Fragepunkte sichtbar. Jede
+Fragekategorie hat eine eigene Farbe. Sobald der Spieler weniger als den konfigurierten
+Fragenradius an einen noch offenen Punkt herantritt, öffnet sich eine Multiple-Choice-Frage
+mit vier großen Antworten. Nach der Antwort erscheinen sofort Rückmeldung und – bei
+Bibelfragen – die Bibelstelle. Eine richtige Antwort gibt einen Punkt.
+
+Die Positionsmarkierung zeigt einen Punkt oder, sofern der Kompass verfügbar ist, einen Pfeil
+in Handyorientierung. Standortupdates und Kompassupdates laufen nur im Vordergrund.
+
+## Menü und Spielende
+
+Der Menübutton während des Spiels bietet:
+
+- **Kartenansicht:** Topografisch oder Straßenkarte. Der Wechsel erfolgt sofort und startet
+  die aktuelle Runde nicht neu; Punkte und Punktestand bleiben erhalten.
+- **Neue Runde:** Übernimmt geänderte Radius-, Punktanzahl- und Fragenradius-Werte und startet
+  eine neue Runde um den aktuellen Standort. Der bisherige Spielstand wird zurückgesetzt.
+- **Fragen & Kategorien:** Öffnet die lokale Fragenverwaltung.
+- **Spiel beenden:** Beendet die Runde nach einer Sicherheitsabfrage und zeigt auch bei
+  teilweisem Fortschritt das Ergebnis an.
+
+Nach der letzten beantworteten Frage erscheint automatisch der Abschlussbildschirm mit
+„Neue Runde“.
+
+## Fragen, Kategorien und Sprachen
+
+Der Bereich **Fragen & Kategorien** ist über den Startbildschirm oder das Spielmenü erreichbar.
+Dort können:
+
+- die Fragensprache per ISO-Sprachkürzel (zum Beispiel `de` oder `en`) ausgewählt werden,
+- mehrere Kategorien gleichzeitig für kommende Runden ein- oder abgewählt werden,
+- eigene Fragen manuell hinzugefügt und bearbeitet werden,
+- eigene Fragen und eigene Kategorien nach einer Sicherheitsabfrage gelöscht werden,
+- JSON- oder CSV-Dateien importiert werden.
+
+Die mit der App gelieferten Basisfragen können **nicht gelöscht oder verändert** werden; sie
+können nur einzeln oder als Kategorie abgewählt werden. Eigene Fragen und Kategorien werden
+lokal mit AsyncStorage auf dem Gerät gespeichert. Es gibt kein Backend und keine Synchronisation.
+
+Während einer laufenden Runde sind Import, Bearbeiten und Löschen gesperrt. Das verhindert, dass
+eine aktive Runde durch nachträglich geänderte Daten beeinflusst wird.
+
+### Gleichmäßige Kategorienauswahl
+
+Für eine Runde werden nur Fragen der gewählten Fragensprache und aktiven Kategorien verwendet:
+
+- Bei mindestens so vielen Fragepunkten wie Kategorien wird gleichmäßig auf die Kategorien
+  verteilt. Fehlt in einer Kategorie ausreichend Fragen, werden Restplätze auf andere
+  Kategorien verteilt.
+- Bei **mehr aktiven Kategorien als Fragepunkten** werden zufällig nur so viele Kategorien
+  ausgewählt, wie Punkte vorhanden sind; pro gewählter Kategorie kommt eine Frage.
+- Innerhalb der Kategorien werden die Fragen gemischt.
+
+### Manuelle Fragen
+
+Im Formular werden Frage, Kategorie, Sprachkürzel, vier Antworten, die richtige Antwort (A–D)
+und optional eine Bibelstelle erfasst. Nichtbibelsche Themen können die Bibelstelle leer
+lassen.
+
+### JSON-Import
+
+Eine JSON-Datei enthält entweder ein Array von Fragen oder ein Objekt mit einem `questions`-Array:
+
+```json
+[
+  {
+    "id": "eigene-id-1",
+    "question": "Wer baute die Arche?",
+    "answers": ["Noah", "Abraham", "Mose", "David"],
+    "correctIndex": 0,
+    "bibleRef": "1. Mose 6–9",
+    "category": "Altes Testament",
+    "language": "de"
+  }
+]
+```
+
+Pflichtfelder sind `question`, `answers`, `correctIndex`, `category` und `language`.
+`id` und `bibleRef` sind optional. `answers` muss genau vier nichtleere Strings enthalten;
+`correctIndex` ist nullbasiert: `0` = A, `1` = B, `2` = C, `3` = D. Importierte Fragen werden
+als eigene, lokal speicherbare Fragen übernommen.
+
+### CSV-Import
+
+Die Kopfzeile muss diese Felder enthalten:
+
+```text
+question,answers,correctIndex,category,language
+```
+
+Optional sind `id` und `bibleRef`. Mehrere Antworten in `answers` werden mit `|` getrennt:
+
+```csv
+question,answers,correctIndex,category,language,bibleRef
+"Wer baute ""die"" Arche?",Noah|Abraham|Mose|David,0,Altes Testament,de,1. Mose 6–9
+```
+
+Alternativ können die Spalten `answerA`, `answerB`, `answerC` und `answerD` statt `answers`
+verwendet werden. Komma, Semikolon oder Tabulator als Trennzeichen werden erkannt;
+Anführungszeichen und Zeilenumbrüche in Feldern werden unterstützt. Ungültige Einträge werden
+mit Zeilennummer übersprungen und nach dem Import angezeigt.
+
+Die Beispielfragen stehen zusätzlich in [`src/data/questions.ts`](src/data/questions.ts).
+
+## Karten und attributionen
+
+In dieser Expo-Go-Version werden **keine Google- oder Apple-nativen Kartenansichten** verwendet.
+Es gibt bewusst keine Satellitenansicht ohne einen geeigneten, gegebenenfalls kostenpflichtigen
+Provider.
+
+- **Topografisch:** OpenTopoMap-Kacheln
+  `https://tile.opentopomap.org/{z}/{x}/{y}.png`.
+- **Straßenkarte:** CyclOSM-Kacheln von OpenStreetMap France
+  `https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png`.
+
+Die erforderlichen Quellenangaben werden sichtbar auf der Karte eingeblendet:
+
+- Topografisch: © OpenStreetMap-Mitwirkende, SRTM und © OpenTopoMap (CC-BY-SA)
+- Straßenkarte: © OpenStreetMap-Mitwirkende sowie © CyclOSM / OSM France
+
+OpenStreetMap-/OpenTopoMap-/CyclOSM-Daten und -Darstellungen unterliegen ihren jeweiligen
+Lizenz- und Nutzungsbedingungen. Massendownloads sind nicht erlaubt. Die ursprüngliche OSM-
+Standardkachelquelle `tile.openstreetmap.org` blockt generische Android-`UrlTile`-User-Agents;
+daher werden die genannten Alternativquellen verwendet. Alle Karten benötigen Internet.
+
+OpenFreeMap/MapLibre ist für einen späteren Preview-Build mit Development Build vorgesehen und
+ist nicht Bestandteil dieser Expo-Go-Version.
+
+## Geoprüfung der Fragepunkte
+
+Vor dem Start werden die Kandidaten über die öffentliche Nominatim-Schnittstelle von
+OpenStreetMap geprüft. Für Kandidaten verwendet die App zusätzlich den Nominatim-
+`natural`-Layer, sucht konservativ nach Wasser-/Weg-Tags und vergleicht das Länderkürzel mit
+dem Startland. Anfragen werden sequenziell mit einer Pause von etwa einer Sekunde aufgerufen,
+um das Nutzungslimit einzuhalten.
+
+**Wichtige Einschränkung:** Nominatim ist eine Best-Effort-Suche, keine vollständige geometrische
+Wasser- oder Grenzprüfung. Sehr kleine Wasserflächen oder ungewohnte OSM-Tagging können
+übersehen werden; auch nahe gelegene Wasserfeatures können zu einer Ablehnung führen. Bei einem
+Netz- oder Dienstfehler wird die Runde nicht einfach ungeprüft
+gestartet; stattdessen erscheint eine Fehlermeldung und der Start kann später erneut versucht
+werden. Auch nach erfolgreicher Prüfung können privater Grund, nicht begehbare Wege oder ein
+Weg über eine Landesgrenze bleiben. Eine Wegführung und Erreichbarkeitsprüfung ist nicht Teil
+des MVP.
 
 ## Technik
 
 - Expo SDK 58 mit TypeScript und Expo Router
-- `react-native-maps` mit wählbaren Kartenansichten
-- Topografisch: OpenTopoMap-Kacheln (OSM- und SRTM-Daten): `https://tile.opentopomap.org/{z}/{x}/{y}.png`
-- Straßenkarte und Satellit: native Google-/Apple-Kartenansicht
-- `expo-location` für Vordergrund-Standortupdates
-- React Context für den lokalen Spielstand
-
-In der topografischen Ansicht müssen die sichtbaren Attributionen „Kartendaten: ©
-OpenStreetMap-Mitwirkende, SRTM“ und „Kartendarstellung: © OpenTopoMap (CC-BY-SA)“ auf der Karte
-bleiben. OpenTopoMap darf in Apps eingebunden werden, verlangt aber diese Namensnennung.
-Massendownloads sind nicht erlaubt. Bei den nativen Ansichten wird der jeweilige Provider-Hinweis
-angezeigt. Alle Karten benötigen eine Internetverbindung.
-
-Die ursprüngliche OSM-Standardquelle `tile.openstreetmap.org` blockt bei Android-
-`UrlTile` generische Bibliotheks-User-Agents. OpenTopoMap ist daher die für dieses
-Expo-Go-MVP gewählte Alternative. Die Kartendaten bleiben OpenStreetMap-/SRTM-Daten;
-der Kartendarstellungsstil ist OpenTopoMap.
+- `react-native-maps` mit OpenTopoMap- und CyclOSM-`UrlTile`
+- `expo-location` für Vordergrund-Position und `watchHeadingAsync` für den Kompass
+- React Context für Spielstand und Fragenverwaltung
+- AsyncStorage für eigene Fragen, Abwahlen und Spracheinstellungen
+- `expo-document-picker` und `expo-file-system` für JSON/CSV-Import
 
 ## Setup
 
@@ -54,8 +179,8 @@ npm install
 npx expo start
 ```
 
-Danach den QR-Code mit Expo Go scannen. Handy und Computer müssen im selben WLAN sein.
-Falls das nicht möglich ist, kann der Tunnel-Modus verwendet werden:
+Danach den QR-Code mit Expo Go scannen. Handy und Computer müssen im selben WLAN sein. Falls
+das nicht möglich ist, kann der Tunnel-Modus verwendet werden:
 
 ```bash
 npx expo start --tunnel
@@ -67,66 +192,36 @@ Für einen Android-Emulator oder ein verbundenes Android-Gerät:
 npm run android
 ```
 
-## Fragen ändern
-
-Die Beispiel Fragen stehen in [`src/data/questions.ts`](src/data/questions.ts).
-Jede Frage hat diese Struktur:
-
-```ts
-{
-  id: 'eindeutige-id',
-  question: 'Die Frage in einem Satz',
-  answers: ['Antwort A', 'Antwort B', 'Antwort C', 'Antwort D'],
-  correctIndex: 0, // Nullbasiert: 0 = A, 1 = B, 2 = C, 3 = D
-  bibleRef: 'Buch Kapitel, Verse',
-}
-```
-
-Für die Standardrunde werden fünf Fragen benötigt. Die wählbare Punktanzahl ist auf die Anzahl
-der vorhandenen Fragen begrenzt (aktuell fünf). Die Fragen werden pro Runde gemischt. Die vier
-Antworten müssen als Tupel mit genau vier Einträgen vorliegen; TypeScript prüft das.
-
 ## Konfiguration
 
-Vor jeder Runde können im Startbildschirm beziehungsweise im Menü während des Spiels alle Werte
-geändert werden:
+Vor jeder Runde können im Startbildschirm beziehungsweise im Menü alle Werte geändert werden:
 
 - Spielfeld-Radius: 50–5000 Meter, Standard 1200 Meter
-- Fragepunkte: 1 bis zur Anzahl der vorhandenen Fragen, Standard 5
+- Fragepunkte: 1 bis zur Anzahl der für Sprache/Kategorien verfügbaren Fragen, Standard 5
 - Fragenradius: 10–200 Meter, Standard 30 Meter
 - Der Fragenradius muss mindestens 10 Meter kleiner als der Spielfeld-Radius sein.
-- Für besonders kurze Tests eignen sich zum Beispiel 100 Meter und 1–3 Punkte.
 
-Die wichtigsten Konstanten stehen in [`src/lib/round.ts`](src/lib/round.ts):
-
-- `ROUND_RADIUS_METERS`: Standard-Radius (1200 m)
-- `MIN_ROUND_RADIUS_METERS` und `MAX_ROUND_RADIUS_METERS`: zulässiger Radiusbereich
-- `MIN_POINT_RADIUS_METERS`: standardmäßiger minimaler Abstand; bei kleinen Radien wird er reduziert
-- `QUESTION_RADIUS_METERS`: Standard-Fragenradius (30 m)
-- `MIN_QUESTION_RADIUS_METERS` und `MAX_QUESTION_RADIUS_METERS`: zulässiger Fragenradiusbereich
-- `QUESTION_RADIUS_BUFFER_METERS`: notwendige Distanz zwischen Fragenradius und Spielfeld-Radius
-- `MIN_POINT_SEPARATION_METERS`: ungefährer Mindestabstand zwischen zwei Zielen
-
-Die Standortupdates werden in [`src/app/game.tsx`](src/app/game.tsx) mit
-`timeInterval: 2500` und `distanceInterval: 1` konfiguriert. Es werden nur Vordergrundupdates
-verwendet. Bei einer GPS-Genauigkeit von mehr als dem konfigurierten Fragenradius wird keine
-Frage ausgelöst, damit eine ungenaue Position nicht versehentlich einen Quizpunkt auslöst.
+Die wichtigsten Konstanten stehen in [`src/lib/round.ts`](src/lib/round.ts). Standortupdates
+werden in [`src/app/game.tsx`](src/app/game.tsx) mit `timeInterval: 2500` und
+`distanceInterval: 1` konfiguriert. Bei einer GPS-Genauigkeit von mehr als dem konfigurierten
+Fragenradius wird keine Frage ausgelöst.
 
 ## Projektstruktur
 
 ```text
 src/
-  app/                 Expo-Router-Screens: Start, Spiel und Ergebnis
-  components/          Karte, Score, Buttons, Fragen-Dialog und Rundeneinstellungen
-  data/questions.ts    Fragen und Bibelstellen
-  lib/haversine.ts     Haversine-Distanz und Distanzformatierung
-  lib/round.ts         Rundenerzeugung und nächster offener Punkt
-  state/               React-Context und Spiellogik
+  app/                     Expo-Router-Screens: Start, Karte, Ergebnis, Fragen, Startpunkt
+  components/              Karte, Formular, Score, Buttons, Dialoge und Einstellungen
+  data/questions.ts        Mit der App gelieferte Beispielfragen
+  lib/                     Haversine, Rundenerzeugung, Auswahl, Import, Geoprüfung
+  state/                   React-Context für Spiel und lokale Fragenverwaltung
+tests/                     Logiktests für Import, Kategorien und Geoklassifikation
 ```
 
 ## Qualitätsprüfungen
 
 ```bash
+npm test
 npm run typecheck
 npm run lint
 npx expo-doctor
@@ -140,22 +235,18 @@ npx expo export --platform android
 
 ## Bekannte Einschränkungen von Expo Go
 
-- Expo Go enthält nur seine mitgelieferten nativen Module. Falls eine Expo-Go-Version
-  `react-native-maps` oder `expo-location` nicht mitbringt, ist ein Development Build
-  nötig, beispielsweise mit `npx expo run:android` oder EAS Build.
-- Für einen eigenständigen Android-Build mit nativer Google-Kartenansicht wird ein
-  Google-Maps-API-Key benötigt. In Expo Go ist dafür keine zusätzliche Einrichtung nötig.
-- Native Einstellungen aus `app.json` werden in Expo Go nicht wie in einem eigenen
-  Build angewendet. Die App zeigt vor der Standortanfrage zusätzlich eine eigene
-  Erklärung an; der System-Dialog kann je nach Expo-Go-Version abweichenden Text haben.
-- Kartenkacheln und Standortupdates brauchen eine aktive Internet- beziehungsweise
-  Mobilfunkverbindung. Offline-Karten sind in V1 nicht enthalten.
-- OpenTopoMap ist ein Freiwilligenprojekt ohne Ausfallsicherheitsgarantie. Für einen
-  produktiven Betrieb mit höheren Zugriffszahlen sollte ein geeigneter Provider oder
-  ein eigener Kachelserver geprüft werden.
-- GPS kann ungenau sein oder einen Fix verzögern. Die App zeigt dann einen Hinweis,
-  statt abzustürzen; eine Frage öffnet erst mit ausreichend genauer Position.
-- Zufällige Punkte können im Wasser, auf privatem Grund oder an nicht erreichbaren
-  Orten liegen. V1 enthält keine Wegführung oder Erreichbarkeitsprüfung.
-- Es gibt bewusst kein Backend, keinen Highscore, keinen Frage-Editor und keine
-  Hintergrundverfolgung. Das gehört zum Backlog für eine spätere Version.
+- Falls eine Expo-Go-Version `react-native-maps`, `expo-location` oder ein anderes natives Modul
+  nicht mitbringt, ist ein Development Build nötig, beispielsweise mit `npx expo run:android`
+  oder EAS Build.
+- Native Einstellungen aus `app.json` werden in Expo Go nicht wie in einem eigenen Build
+  angewendet. Vor der Standortanfrage zeigt die App zusätzlich eine eigene Erklärung an.
+- Kartenkacheln, Geoprüfung und Standortupdates brauchen eine aktive Internetverbindung.
+  Offline-Karten und offline erzeugte, geprüfte Runden sind nicht enthalten.
+- OpenTopoMap und CyclOSM/OSM France sind Freiwilligenprojekte ohne Ausfallsicherheitsgarantie. Für
+  höhere Zugriffszahlen sollte ein geeigneter Provider oder ein eigener Kachelserver geprüft
+  werden.
+- GPS und Kompass können ungenau sein oder ausfallen. Die App zeigt Hinweise statt abzustürzen;
+  ohne Kompass bleibt die einfache Positionsmarkierung sichtbar.
+- Es gibt bewusst kein Backend, keinen Highscore, keine Synchronisation und keine
+  Hintergrundverfolgung. OpenFreeMap/Satellitenbilder und eine vollständige geometrische
+  Wasser-/Grenzprüfung gehören zu späteren Ausbaustufen.

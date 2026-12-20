@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 
+import { getCategoryColor } from '../lib/categories';
 import type { RoundPoint } from '../lib/round';
 import { colors } from '../theme';
 import { PrimaryButton } from './PrimaryButton';
@@ -39,7 +40,9 @@ export function QuestionDialog({
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <ScrollView contentContainerStyle={styles.scrollContent}>
-            <Text style={styles.eyebrow}>Quizpunkt</Text>
+            <Text style={[styles.eyebrow, { color: getCategoryColor(point.question.category) }]}>
+              Quizpunkt · {point.question.category}
+            </Text>
             <Text style={styles.question}>{point.question.question}</Text>
             <View style={styles.answers}>
               {point.question.answers.map((answer, index) => {
@@ -48,7 +51,7 @@ export function QuestionDialog({
                 const wrongSelection = answered && selected && !correctAnswer;
                 return (
                   <Pressable
-                    key={answer}
+                    key={`${index}-${answer}`}
                     accessibilityRole="button"
                     accessibilityState={{ disabled: answered, selected }}
                     disabled={answered}
@@ -78,7 +81,9 @@ export function QuestionDialog({
                     Richtig ist: {point.question.answers[point.question.correctIndex]}
                   </Text>
                 )}
-                <Text style={styles.bibleRef}>Bibelstelle: {point.question.bibleRef}</Text>
+                {point.question.bibleRef ? (
+                  <Text style={styles.bibleRef}>Bibelstelle: {point.question.bibleRef}</Text>
+                ) : null}
                 <PrimaryButton label="Weiter" onPress={onClose} />
               </View>
             )}
