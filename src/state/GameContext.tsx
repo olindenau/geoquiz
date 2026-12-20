@@ -11,10 +11,10 @@ import { Alert } from 'react-native';
 
 import type { Coordinate } from '../lib/haversine';
 import {
+  DEFAULT_ROUND_SETTINGS,
   createRoundPointsWithSettings,
   getNearestOpenPoint,
   getRoundSettingsError,
-  QUESTION_RADIUS_METERS,
   type RoundPoint,
   type RoundSettings,
 } from '../lib/round';
@@ -23,7 +23,9 @@ export type GamePhase = 'idle' | 'locating' | 'playing' | 'finished';
 
 type GameState = {
   phase: GamePhase;
+  origin: Coordinate | null;
   currentLocation: Coordinate | null;
+  settings: RoundSettings;
   points: RoundPoint[];
   activePointId: string | null;
   selectedAnswerIndex: number | null;
@@ -43,7 +45,9 @@ type GameContextValue = GameState & {
 
 const initialState: GameState = {
   phase: 'idle',
+  origin: null,
   currentLocation: null,
+  settings: DEFAULT_ROUND_SETTINGS,
   points: [],
   activePointId: null,
   selectedAnswerIndex: null,
@@ -111,13 +115,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
       return false;
     }
 
-    setState({ ...initialState, phase: 'locating', isStarting: true });
+    setState({ ...initialState, phase: 'locating', isStarting: true, settings });
 
     try {
       const granted = await requestLocationAccess();
       if (!granted) {
         setState({
           ...initialState,
+          settings,
           error:
             'Ohne Standortfreigabe kann GeoQuiz nicht starten. Erlaube die Standortnutzung und versuche es erneut.',
         });
@@ -135,7 +140,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
       setState({
         phase: 'playing',
+        origin,
         currentLocation: origin,
+        settings,
         points,
         activePointId: null,
         selectedAnswerIndex: null,
@@ -167,9 +174,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
 
       const nearest = getNearestOpenPoint(previous.points, coordinate);
+      const questionRadius = previous.settings.questionRadiusMeters;
       const isAccurateEnough =
-        accuracy === null || accuracy === undefined || accuracy <= QUESTION_RADIUS_METERS;
-      if (nearest && nearest.distance <= QUESTION_RADIUS_METERS && isAccurateEnough) {
+        accuracy === null || accuracy === undefined || accuracy <= questionRadius;
+      if (nearest && nearest.distance <= questionRadius && isAccurateEnough) {
         return { ...withLocation, activePointId: nearest.point.id };
       }
       return withLocation;

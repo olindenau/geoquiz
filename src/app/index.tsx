@@ -1,16 +1,15 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
+import { RoundSettingsFields } from '../components/RoundSettingsFields';
 import { questions } from '../data/questions';
 import {
   DEFAULT_ROUND_SETTINGS,
   getRoundSettingsError,
-  MAX_ROUND_RADIUS_METERS,
-  MIN_ROUND_RADIUS_METERS,
-  type RoundSettings,
+  parseRoundSettings,
 } from '../lib/round';
 import { useGame } from '../state/GameContext';
 import { colors } from '../theme';
@@ -21,16 +20,16 @@ export default function StartScreen() {
   const [pointCountInput, setPointCountInput] = useState(
     String(DEFAULT_ROUND_SETTINGS.pointCount),
   );
+  const [questionRadiusInput, setQuestionRadiusInput] = useState(
+    String(DEFAULT_ROUND_SETTINGS.questionRadiusMeters),
+  );
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleStart = async () => {
     clearError();
     setValidationError(null);
 
-    const settings: RoundSettings = {
-      radiusMeters: Number(radiusInput.replace(',', '.')),
-      pointCount: Number(pointCountInput),
-    };
+    const settings = parseRoundSettings(radiusInput, pointCountInput, questionRadiusInput);
     const settingsError = getRoundSettingsError(settings, questions.length);
     if (settingsError) {
       setValidationError(settingsError);
@@ -55,6 +54,12 @@ export default function StartScreen() {
     clearError();
   };
 
+  const updateQuestionRadius = (value: string) => {
+    setQuestionRadiusInput(value);
+    setValidationError(null);
+    clearError();
+  };
+
   const displayedError = validationError ?? error;
 
   return (
@@ -64,33 +69,20 @@ export default function StartScreen() {
         <Text style={styles.description}>
           Laufe zu geheimen Punkten auf der Karte und beantworte an jedem Punkt eine Bibelfrage.
         </Text>
-        <View style={styles.settingsRow}>
-          <View style={styles.setting}>
-            <Text style={styles.label}>
-              Radius ({MIN_ROUND_RADIUS_METERS}–{MAX_ROUND_RADIUS_METERS} m)
-            </Text>
-            <TextInput
-              accessibilityLabel="Radius in Metern"
-              editable={!isStarting}
-              keyboardType="number-pad"
-              onChangeText={updateRadius}
-              style={styles.input}
-              value={radiusInput}
-            />
-          </View>
-          <View style={styles.setting}>
-            <Text style={styles.label}>Fragepunkte (1–{questions.length})</Text>
-            <TextInput
-              accessibilityLabel="Anzahl der Fragepunkte"
-              editable={!isStarting}
-              keyboardType="number-pad"
-              onChangeText={updatePointCount}
-              style={styles.input}
-              value={pointCountInput}
-            />
-          </View>
-        </View>
-        <Text style={styles.hint}>Für kurze Tests zum Beispiel 100 m und 1–3 Punkte.</Text>
+        <RoundSettingsFields
+          radiusInput={radiusInput}
+          pointCountInput={pointCountInput}
+          questionRadiusInput={questionRadiusInput}
+          maxPointCount={questions.length}
+          disabled={isStarting}
+          onRadiusChange={updateRadius}
+          onPointCountChange={updatePointCount}
+          onQuestionRadiusChange={updateQuestionRadius}
+        />
+        <Text style={styles.hint}>
+          Für kurze Tests zum Beispiel 100 m und 1–3 Punkte. Der Fragenradius steuert, ab wann eine
+          Frage öffnet.
+        </Text>
         <PrimaryButton
           label={isStarting ? 'Standort wird gesucht …' : 'Runde starten'}
           onPress={handleStart}
@@ -128,30 +120,6 @@ const styles = StyleSheet.create({
     fontSize: 21,
     lineHeight: 30,
     textAlign: 'center',
-  },
-  settingsRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  setting: {
-    flex: 1,
-    gap: 7,
-  },
-  label: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  input: {
-    minHeight: 52,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '700',
   },
   hint: {
     color: colors.muted,

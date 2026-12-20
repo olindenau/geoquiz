@@ -6,13 +6,19 @@ die beim Spazieren eine kleine Herausforderung suchen.
 
 ## Spielprinzip
 
-Vor „Runde starten“ können Radius und Anzahl der Fragepunkte angegeben werden. Standard sind
-1200 Meter und fünf Punkte; für kurze Tests sind auch kleinere Werte möglich. Danach wird die
-aktuelle Position ermittelt und die konfigurierte Anzahl zufälliger Zielpunkte im Umkreis erzeugt.
-Auf der Karte sind der eigene Standort und die Zielpunkte sichtbar. Sobald der Spieler weniger
-als 30 Meter an einen noch offenen Punkt herantritt, öffnet sich eine Multiple-Choice-Frage mit
-vier Antworten. Eine richtige Antwort gibt einen Punkt. Nach der letzten beantworteten Frage
-erscheint das Ergebnis mit der Option „Neue Runde“, die zurück zum Startbildschirm führt.
+Vor „Runde starten“ können Spielfeld-Radius, Anzahl der Fragepunkte und Fragenradius angegeben
+werden. Standard sind 1200 Meter, fünf Punkte und 30 Meter; für kurze Tests sind auch kleinere
+Werte möglich. Danach wird die aktuelle Position ermittelt und die konfigurierte Anzahl zufälliger
+Zielpunkte im Umkreis erzeugt. Auf der Karte sind der eigene Standort, die Zielpunkte, ein blauer
+Spielfeldkreis um den Startpunkt und farbige Kreise um die Fragepunkte sichtbar. Sobald der
+Spieler weniger als den konfigurierten Fragenradius an einen noch offenen Punkt herantritt, öffnet
+sich eine Multiple-Choice-Frage mit vier Antworten. Eine richtige Antwort gibt einen Punkt. Nach
+der letzten beantworteten Frage erscheint das Ergebnis mit der Option „Neue Runde“, die zurück zum
+Startbildschirm führt.
+
+Während des Spiels öffnet der Menübutton die Rundeneinstellungen. Dort können alle drei Werte
+angepasst werden. Das Übernehmen startet eine neue Runde um den aktuellen Standort und setzt den
+aktuellen Spielstand zurück.
 
 Die Runde bleibt bewusst schlicht: kein Backend, kein Highscore und keine
 Hintergrund-Standortverfolgung.
@@ -78,10 +84,13 @@ Antworten müssen als Tupel mit genau vier Einträgen vorliegen; TypeScript prü
 
 ## Konfiguration
 
-Vor jeder Runde können im Startbildschirm der Radius und die Punktanzahl geändert werden:
+Vor jeder Runde können im Startbildschirm beziehungsweise im Menü während des Spiels alle Werte
+geändert werden:
 
-- Radius: 50–5000 Meter, Standard 1200 Meter
+- Spielfeld-Radius: 50–5000 Meter, Standard 1200 Meter
 - Fragepunkte: 1 bis zur Anzahl der vorhandenen Fragen, Standard 5
+- Fragenradius: 10–200 Meter, Standard 30 Meter
+- Der Fragenradius muss mindestens 10 Meter kleiner als der Spielfeld-Radius sein.
 - Für besonders kurze Tests eignen sich zum Beispiel 100 Meter und 1–3 Punkte.
 
 Die wichtigsten Konstanten stehen in [`src/lib/round.ts`](src/lib/round.ts):
@@ -89,20 +98,22 @@ Die wichtigsten Konstanten stehen in [`src/lib/round.ts`](src/lib/round.ts):
 - `ROUND_RADIUS_METERS`: Standard-Radius (1200 m)
 - `MIN_ROUND_RADIUS_METERS` und `MAX_ROUND_RADIUS_METERS`: zulässiger Radiusbereich
 - `MIN_POINT_RADIUS_METERS`: standardmäßiger minimaler Abstand; bei kleinen Radien wird er reduziert
-- `QUESTION_RADIUS_METERS`: Abstand, ab dem eine Frage öffnet (Standard: 30 m)
+- `QUESTION_RADIUS_METERS`: Standard-Fragenradius (30 m)
+- `MIN_QUESTION_RADIUS_METERS` und `MAX_QUESTION_RADIUS_METERS`: zulässiger Fragenradiusbereich
+- `QUESTION_RADIUS_BUFFER_METERS`: notwendige Distanz zwischen Fragenradius und Spielfeld-Radius
 - `MIN_POINT_SEPARATION_METERS`: ungefährer Mindestabstand zwischen zwei Zielen
 
 Die Standortupdates werden in [`src/app/game.tsx`](src/app/game.tsx) mit
 `timeInterval: 2500` und `distanceInterval: 1` konfiguriert. Es werden nur Vordergrundupdates
-verwendet. Bei einer GPS-Genauigkeit von mehr als 30 Metern wird keine Frage ausgelöst,
-damit eine ungenaue Position nicht versehentlich einen Quizpunkt auslöst.
+verwendet. Bei einer GPS-Genauigkeit von mehr als dem konfigurierten Fragenradius wird keine
+Frage ausgelöst, damit eine ungenaue Position nicht versehentlich einen Quizpunkt auslöst.
 
 ## Projektstruktur
 
 ```text
 src/
   app/                 Expo-Router-Screens: Start, Spiel und Ergebnis
-  components/          Karte, Score, Buttons und Fragen-Dialog
+  components/          Karte, Score, Buttons, Fragen-Dialog und Rundeneinstellungen
   data/questions.ts    Fragen und Bibelstellen
   lib/haversine.ts     Haversine-Distanz und Distanzformatierung
   lib/round.ts         Rundenerzeugung und nächster offener Punkt

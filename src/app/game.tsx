@@ -7,21 +7,28 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { QuestionDialog } from '../components/QuestionDialog';
 import { QuizMap } from '../components/QuizMap';
+import { RoundSettingsModal } from '../components/RoundSettingsModal';
 import { ScoreHeader } from '../components/ScoreHeader';
+import { questions } from '../data/questions';
+import type { RoundSettings } from '../lib/round';
 import { useGame } from '../state/GameContext';
 import { colors } from '../theme';
 
 export default function GameScreen() {
   const router = useRouter();
   const [watchAttempt, setWatchAttempt] = useState(0);
+  const [settingsVisible, setSettingsVisible] = useState(false);
   const {
     phase,
+    origin,
     points,
     currentLocation,
+    settings,
     activePointId,
     selectedAnswerIndex,
     correctCount,
     error,
+    startRound,
     updateLocation,
     answerQuestion,
     closeQuestion,
@@ -33,6 +40,9 @@ export default function GameScreen() {
     ? points.find((point) => point.id === activePointId) ?? null
     : null;
   const answeredCount = points.filter((point) => point.answered).length;
+  const mapKey = origin
+    ? `${origin.latitude}-${origin.longitude}-${settings.radiusMeters}-${settings.pointCount}-${settings.questionRadiusMeters}`
+    : 'map-placeholder';
 
   useEffect(() => {
     if (phase === 'finished') {
@@ -102,11 +112,20 @@ export default function GameScreen() {
     setWatchAttempt((attempt) => attempt + 1);
   };
 
+  const applySettings = async (nextSettings: RoundSettings) => {
+    setSettingsVisible(false);
+    const started = await startRound(nextSettings);
+    if (!started) {
+      router.replace('/');
+    }
+  };
+
   if (phase === 'idle') {
     return (
       <SafeAreaView style={styles.messageScreen}>
         <Text style={styles.messageTitle}>Keine Runde aktiv</Text>
         <Text style={styles.messageText}>Starte zuerst eine neue Runde.</Text>
+        {error && <Text style={styles.messageError}>{error}</Text>}
         <PrimaryButton label="Zum Start" onPress={() => router.replace('/')} />
       </SafeAreaView>
     );
@@ -132,7 +151,12 @@ export default function GameScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <ScoreHeader answeredCount={answeredCount} correctCount={correctCount} total={points.length} />
+      <ScoreHeader
+        answeredCount={answeredCount}
+        correctCount={correctCount}
+        total={points.length}
+        onOpenSettings={() => setSettingsVisible(true)}
+      />
       {error && (
         <View style={styles.errorBanner}>
           <Text style={styles.errorText}>{error}</Text>
@@ -140,10 +164,16 @@ export default function GameScreen() {
         </View>
       )}
       <View style={styles.mapContainer}>
-        <QuizMap currentLocation={currentLocation} points={points} />
+        <QuizMap
+          key={mapKey}
+          origin={origin}
+          currentLocation={currentLocation}
+          points={points}
+          settings={settings}
+        />
       </View>
       <Text style={styles.hint}>
-        Gehe zu einem roten ?-Punkt. Unter 30 m öffnet sich die Frage.
+        Gehe zu einem roten ?-Punkt. Unter {settings.questionRadiusMeters} m öffnet sich die Frage.
       </Text>
       {activePoint && (
         <QuestionDialog
@@ -151,6 +181,15 @@ export default function GameScreen() {
           selectedAnswerIndex={selectedAnswerIndex}
           onAnswer={answerQuestion}
           onClose={closeQuestion}
+        />
+      )}
+      {settingsVisible && (
+        <RoundSettingsModal
+          visible
+          settings={settings}
+          maxPointCount={questions.length}
+          onClose={() => setSettingsVisible(false)}
+          onApply={applySettings}
         />
       )}
     </SafeAreaView>
@@ -206,6 +245,12 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 19,
     lineHeight: 27,
+    textAlign: 'center',
+  },
+  messageError: {
+    color: colors.danger,
+    fontSize: 17,
+    lineHeight: 24,
     textAlign: 'center',
   },
 });

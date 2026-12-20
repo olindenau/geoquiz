@@ -1,22 +1,24 @@
 import React from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, UrlTile } from 'react-native-maps';
+import MapView, { Circle, Marker, UrlTile } from 'react-native-maps';
 
 import { formatDistance, type Coordinate } from '../lib/haversine';
-import { getNearestOpenPoint, type RoundPoint } from '../lib/round';
+import { getNearestOpenPoint, type RoundPoint, type RoundSettings } from '../lib/round';
 import { colors } from '../theme';
 
 type QuizMapProps = {
+  origin: Coordinate | null;
   currentLocation: Coordinate | null;
   points: RoundPoint[];
+  settings: RoundSettings;
 };
 
 // OpenTopoMap nutzt OSM- und SRTM-Daten. Die offizielle OSM-Standardquelle
 // blockt generische Android-UrlTile-User-Agents nach ihrer aktuellen Richtlinie.
 const MAP_TILE_URL = 'https://tile.opentopomap.org/{z}/{x}/{y}.png';
 
-export function QuizMap({ currentLocation, points }: QuizMapProps) {
-  if (!currentLocation) {
+export function QuizMap({ origin, currentLocation, points, settings }: QuizMapProps) {
+  if (!origin || !currentLocation) {
     return (
       <View style={styles.placeholder}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -26,11 +28,17 @@ export function QuizMap({ currentLocation, points }: QuizMapProps) {
   }
 
   const nearest = getNearestOpenPoint(points, currentLocation);
+  const latitudeDelta = Math.max(0.035, (settings.radiusMeters * 2.5) / 111_320);
+  const longitudeDelta = Math.max(
+    0.035,
+    (settings.radiusMeters * 2.5) /
+      (111_320 * Math.max(0.2, Math.cos((origin.latitude * Math.PI) / 180))),
+  );
   const initialRegion = {
-    latitude: currentLocation.latitude,
-    longitude: currentLocation.longitude,
-    latitudeDelta: 0.035,
-    longitudeDelta: 0.035,
+    latitude: origin.latitude,
+    longitude: origin.longitude,
+    latitudeDelta,
+    longitudeDelta,
   };
 
   return (
@@ -44,6 +52,23 @@ export function QuizMap({ currentLocation, points }: QuizMapProps) {
         toolbarEnabled={false}
       >
         <UrlTile urlTemplate={MAP_TILE_URL} maximumZ={17} />
+        <Circle
+          center={origin}
+          radius={settings.radiusMeters}
+          fillColor="rgba(11, 95, 255, 0.08)"
+          strokeColor="rgba(11, 95, 255, 0.45)"
+          strokeWidth={2}
+        />
+        {points.map((point) => (
+          <Circle
+            key={`question-circle-${point.id}`}
+            center={point.coordinate}
+            radius={settings.questionRadiusMeters}
+            fillColor={point.answered ? 'rgba(6, 118, 71, 0.08)' : 'rgba(180, 35, 24, 0.08)'}
+            strokeColor={point.answered ? 'rgba(6, 118, 71, 0.45)' : 'rgba(180, 35, 24, 0.45)'}
+            strokeWidth={2}
+          />
+        ))}
         <Marker coordinate={currentLocation} title="Dein Standort" anchor={{ x: 0.5, y: 0.5 }}>
           <View collapsable={false} style={styles.userLocation} />
         </Marker>

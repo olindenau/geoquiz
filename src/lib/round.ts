@@ -8,15 +8,20 @@ export const MAX_ROUND_RADIUS_METERS = 5000;
 export const MIN_POINT_RADIUS_METERS = 350;
 export const MIN_POINT_SEPARATION_METERS = 120;
 export const QUESTION_RADIUS_METERS = 30;
+export const MIN_QUESTION_RADIUS_METERS = 10;
+export const MAX_QUESTION_RADIUS_METERS = 200;
+export const QUESTION_RADIUS_BUFFER_METERS = 10;
 
 export type RoundSettings = {
   radiusMeters: number;
   pointCount: number;
+  questionRadiusMeters: number;
 };
 
 export const DEFAULT_ROUND_SETTINGS: RoundSettings = {
   radiusMeters: ROUND_RADIUS_METERS,
   pointCount: POINT_COUNT,
+  questionRadiusMeters: QUESTION_RADIUS_METERS,
 };
 
 export type RoundPoint = {
@@ -27,6 +32,18 @@ export type RoundPoint = {
   selectedAnswerIndex: number | null;
   isCorrect: boolean | null;
 };
+
+export function parseRoundSettings(
+  radiusInput: string,
+  pointCountInput: string,
+  questionRadiusInput: string,
+): RoundSettings {
+  return {
+    radiusMeters: Number(radiusInput.replace(',', '.')),
+    pointCount: Number(pointCountInput),
+    questionRadiusMeters: Number(questionRadiusInput.replace(',', '.')),
+  };
+}
 
 function toRadians(degrees: number): number {
   return (degrees * Math.PI) / 180;
@@ -81,7 +98,7 @@ export function getRoundSettingsError(
     settings.radiusMeters < MIN_ROUND_RADIUS_METERS ||
     settings.radiusMeters > MAX_ROUND_RADIUS_METERS
   ) {
-    return `Der Radius muss zwischen ${MIN_ROUND_RADIUS_METERS} und ${MAX_ROUND_RADIUS_METERS} Metern liegen.`;
+    return `Der Spielfeld-Radius muss zwischen ${MIN_ROUND_RADIUS_METERS} und ${MAX_ROUND_RADIUS_METERS} Metern liegen.`;
   }
 
   if (
@@ -90,6 +107,18 @@ export function getRoundSettingsError(
     settings.pointCount > availableQuestions
   ) {
     return `Die Anzahl der Fragepunkte muss eine ganze Zahl von 1 bis ${availableQuestions} sein.`;
+  }
+
+  if (
+    !Number.isFinite(settings.questionRadiusMeters) ||
+    settings.questionRadiusMeters < MIN_QUESTION_RADIUS_METERS ||
+    settings.questionRadiusMeters > MAX_QUESTION_RADIUS_METERS
+  ) {
+    return `Der Fragenradius muss zwischen ${MIN_QUESTION_RADIUS_METERS} und ${MAX_QUESTION_RADIUS_METERS} Metern liegen.`;
+  }
+
+  if (settings.questionRadiusMeters + QUESTION_RADIUS_BUFFER_METERS > settings.radiusMeters) {
+    return `Der Fragenradius muss mindestens ${QUESTION_RADIUS_BUFFER_METERS} Meter kleiner als der Spielfeld-Radius sein.`;
   }
 
   return null;
@@ -107,15 +136,15 @@ export function createRoundPointsWithSettings(
     throw new Error(settingsError);
   }
 
-  const { radiusMeters, pointCount } = settings;
+  const { radiusMeters, pointCount, questionRadiusMeters } = settings;
   const selectedQuestions = shuffledQuestions(questionSet, random).slice(0, pointCount);
   const minimumDistance = Math.min(
     MIN_POINT_RADIUS_METERS,
-    Math.max(QUESTION_RADIUS_METERS + 10, radiusMeters * 0.5),
+    Math.max(questionRadiusMeters + QUESTION_RADIUS_BUFFER_METERS, radiusMeters * 0.5),
   );
   const minimumSeparation = Math.min(
     MIN_POINT_SEPARATION_METERS,
-    Math.max(QUESTION_RADIUS_METERS + 5, radiusMeters * 0.2),
+    Math.max(questionRadiusMeters + 5, radiusMeters * 0.2),
   );
   const points: RoundPoint[] = [];
 
