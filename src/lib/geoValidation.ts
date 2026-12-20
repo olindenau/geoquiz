@@ -1,10 +1,11 @@
 import type { Coordinate } from './haversine';
 import {
-  createRoundPointCoordinate,
-  createRoundPointsWithSettings,
+  createRoundPoint,
+  getRoundSettingsError,
   type RoundPoint,
   type RoundSettings,
 } from './round';
+import { shuffleItems } from './questionSelection';
 import type { QuizQuestion } from '../data/questions';
 
 const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/reverse';
@@ -65,6 +66,7 @@ async function fetchNominatim(
   coordinate: Coordinate,
   zoom: number,
   fetcher: FetchLike,
+  naturalLayer = false,
 ): Promise<NominatimResult> {
   const parameters = new URLSearchParams({
     format: 'jsonv2',
@@ -74,7 +76,7 @@ async function fetchNominatim(
     addressdetails: '1',
     extratags: '1',
   });
-  if (zoom === 18) {
+  if (naturalLayer) {
     parameters.set('layer', 'natural');
   }
   const controller = new AbortController();
@@ -120,12 +122,28 @@ async function checkPoint(
   coordinate: Coordinate,
   originCountryCode: string,
   fetcher: FetchLike,
+  requestDelayMs: number,
 ): Promise<PointDecision> {
   const result = await fetchNominatim(coordinate, 18, fetcher);
   if (isWaterNominatimResult(result)) {
     return 'water';
   }
-  const code = countryCode(result);
+
+  // Nominatim kann bei Seen auch eine Verwaltungsrelation zurückgeben. In diesem
+  // Fall prüft der Natur-Layer erneut. Bei Straßen wird ein nahe gelegener Bach
+  // dagegen nicht fälschlich als Wasserpunkt behandelt.
+  let naturalResult: NominatimResult | null = null;
+  if (result.category === 'boundary') {
+    if (requestDelayMs > 0) {
+      await wait(requestDelayMs);
+    }
+    naturalResult = await fetchNominatim(coordinate, 18, fetcher, true);
+    if (isWaterNominatimResult(naturalResult)) {
+      return 'water';
+    }
+  }
+
+  const code = countryCode(result) ?? (naturalResult ? countryCode(naturalResult) : null);
   if (!code) {
     throw new GeoValidationError(
       'Ein Fragepunkt konnte nicht einer Ländergrenze zugeordnet werden. Bitte versuche es erneut.',
@@ -138,11 +156,10 @@ async function checkPoint(
 }
 
 /**
- * Erzeugt eine Runde und prüft jeden Kandidaten über OpenStreetMap/Nominatim.
+ * Erzeugt Punkte nacheinander und prüft jeden Kandidaten über Nominatim.
  * Gültig geprüfte Punkte bleiben unverändert. Ein abgelehnter Punkt wird einzeln
- * neu erzeugt; dabei werden die bereits akzeptierten und übrigen Punkte für den
- * Mindestabstand berücksichtigt. Die öffentliche Schnittstelle wird sequenziell
- * mit Pause aufgerufen, um ihr Nutzungslimit einzuhalten.
+ * neu erzeugt; akzeptierte Punkte und der abgelehnte Kandidat dienen dabei als
+ * Abstandreferenz. So bleibt auch bei kleinen Radien genug Platz für Ersatzpunkte.
  */
 export async function createGeoValidatedRoundPoints(
   origin: Coordinate,
@@ -152,12 +169,24 @@ export async function createGeoValidatedRoundPoints(
   fetcher: FetchLike = fetch,
   requestDelayMs: number = REQUEST_DELAY_MS,
 ): Promise<RoundPoint[]> {
+  const settingsError = getRoundSettingsError(settings, questionSet.length);
+  if (settingsError) {
+    throw new Error(settingsError);
+  }
+
   const originCountryCode = await getOriginCountryCode(origin, fetcher);
-  const candidates = createRoundPointsWithSettings(origin, settings, questionSet, random);
+  const questionOrder = shuffleItems(questionSet, random).slice(0, settings.pointCount);
   const validatedPoints: RoundPoint[] = [];
 
-  for (let pointIndex = 0; pointIndex < candidates.length; pointIndex += 1) {
-    let candidate = { ...candidates[pointIndex] };
+  for (let pointIndex = 0; pointIndex < settings.pointCount; pointIndex += 1) {
+    let candidate = createRoundPoint(
+      origin,
+      settings,
+      pointIndex,
+      questionOrder[pointIndex],
+      validatedPoints.map((point) => point.coordinate),
+      random,
+    );
     let lastRejection = '';
     let accepted = false;
 
@@ -165,7 +194,12 @@ export async function createGeoValidatedRoundPoints(
       if (requestDelayMs > 0) {
         await wait(requestDelayMs);
       }
-      const decision = await checkPoint(candidate.coordinate, originCountryCode, fetcher);
+      const decision = await checkPoint(
+        candidate.coordinate,
+        originCountryCode,
+        fetcher,
+        requestDelayMs,
+      );
       if (decision === 'ok') {
         validatedPoints.push(candidate);
         accepted = true;
@@ -178,26 +212,27 @@ export async function createGeoValidatedRoundPoints(
           : 'Ein Fragepunkt lag außerhalb des Startlands.';
 
       if (attempt + 1 < MAX_POINT_ATTEMPTS) {
-        const referenceCoordinates = [
-          ...validatedPoints.map((point) => point.coordinate),
-          candidate.coordinate,
-          ...candidates.slice(pointIndex + 1).map((point) => point.coordinate),
-        ];
-        candidate = {
-          ...candidate,
-          coordinate: createRoundPointCoordinate(
-            origin,
-            settings,
-            referenceCoordinates,
-            random,
-          ),
-        };
+        candidate = createRoundPoint(
+          origin,
+          settings,
+          pointIndex,
+          candidate.question,
+          [
+            ...validatedPoints.map((point) => point.coordinate),
+            candidate.coordinate,
+          ],
+          random,
+        );
       }
     }
 
     if (!accepted) {
+      const smallRadiusHint =
+        settings.radiusMeters <= 100
+          ? ' Der gewählte Umkreis ist sehr klein. Wähle einen Startpunkt weiter vom Wasser entfernt oder einen größeren Umkreis.'
+          : '';
       throw new GeoValidationError(
-        `${lastRejection} Der Fragepunkt ${pointIndex + 1} konnte nach mehreren Versuchen nicht sicher ersetzt werden. Bitte versuche den Rundenstart erneut.`,
+        `${lastRejection} Der Fragepunkt ${pointIndex + 1} konnte nach mehreren Versuchen nicht sicher ersetzt werden.${smallRadiusHint}`,
       );
     }
   }

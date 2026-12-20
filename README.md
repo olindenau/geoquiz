@@ -147,10 +147,13 @@ ist nicht Bestandteil dieser Expo-Go-Version.
 ## Geoprüfung der Fragepunkte
 
 Vor dem Start werden die Kandidaten über die öffentliche Nominatim-Schnittstelle von
-OpenStreetMap geprüft. Für Kandidaten verwendet die App zusätzlich den Nominatim-
-`natural`-Layer, sucht konservativ nach Wasser-/Weg-Tags und vergleicht das Länderkürzel mit
-dem Startland. Anfragen werden sequenziell mit einer Pause von etwa einer Sekunde aufgerufen,
-um das Nutzungslimit einzuhalten. Wird ein Punkt als Wasser oder außerhalb des Startlands
+OpenStreetMap geprüft. Zuerst wird das normale Reverse-Geocoding-Ergebnis ausgewertet; bei
+Verwaltungsgrenzen wird zusätzlich der Nominatim-`natural`-Layer herangezogen, um Seen und
+andere Wasserflächen zu erkennen. Eine Straßenposition wird nicht allein deshalb abgelehnt,
+weil Nominatim einen nahe gelegenen Bach findet. Das Länderkürzel wird mit dem Startland
+verglichen. Anfragen werden sequenziell mit einer Pause von etwa einer Sekunde aufgerufen,
+um das Nutzungslimit einzuhalten. Bei kleinen Radien werden Punkte näher am Startpunkt und mit
+angepassten Abständen platziert. Wird ein Punkt als Wasser oder außerhalb des Startlands
 abgelehnt, bleibt jeder bereits gültige Punkt unverändert. Nur der abgelehnte Punkt wird bis zu
 fünf Mal neu erzeugt; dabei werden die akzeptierten und übrigen Punkte für den Mindestabstand
 berücksichtigt. Der Rundenstart zeigt den aktuellen Schritt an und begrenzt hängende

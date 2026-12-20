@@ -139,13 +139,17 @@ export function createRoundPointCoordinate(
   random: () => number = Math.random,
 ): Coordinate {
   const { radiusMeters, questionRadiusMeters } = settings;
+  // Bei kleinen Radien Punkte näher am Startpunkt platzieren und den
+  // Mindestabstand ebenfalls verkleinern, damit überhaupt ein Landpunkt gefunden werden kann.
   const minimumDistance = Math.min(
     MIN_POINT_RADIUS_METERS,
     Math.max(questionRadiusMeters + QUESTION_RADIUS_BUFFER_METERS, radiusMeters * 0.5),
+    radiusMeters * 0.5,
   );
   const minimumSeparation = Math.min(
     MIN_POINT_SEPARATION_METERS,
     Math.max(questionRadiusMeters + 5, radiusMeters * 0.2),
+    radiusMeters * 0.5,
   );
   const separationFrom = (candidate: Coordinate): number => {
     if (existingCoordinates.length === 0) {
@@ -175,6 +179,25 @@ export function createRoundPointCoordinate(
   return bestCoordinate;
 }
 
+/** Erzeugt einen einzelnen Rundepunkt mit unveränderter Fragenzuordnung. */
+export function createRoundPoint(
+  origin: Coordinate,
+  settings: RoundSettings,
+  index: number,
+  question: QuizQuestion,
+  existingCoordinates: Coordinate[] = [],
+  random: () => number = Math.random,
+): RoundPoint {
+  return {
+    id: `point-${index + 1}`,
+    coordinate: createRoundPointCoordinate(origin, settings, existingCoordinates, random),
+    question,
+    answered: false,
+    selectedAnswerIndex: null,
+    isCorrect: null,
+  };
+}
+
 /** Erzeugt die konfigurierte Anzahl eindeutiger Ziele und mischt die Fragen. */
 export function createRoundPointsWithSettings(
   origin: Coordinate,
@@ -192,21 +215,16 @@ export function createRoundPointsWithSettings(
   const points: RoundPoint[] = [];
 
   for (let index = 0; index < pointCount; index += 1) {
-    const coordinate = createRoundPointCoordinate(
-      origin,
-      settings,
-      points.map((point) => point.coordinate),
-      random,
+    points.push(
+      createRoundPoint(
+        origin,
+        settings,
+        index,
+        selectedQuestions[index],
+        points.map((point) => point.coordinate),
+        random,
+      ),
     );
-
-    points.push({
-      id: `point-${index + 1}`,
-      coordinate,
-      question: selectedQuestions[index],
-      answered: false,
-      selectedAnswerIndex: null,
-      isCorrect: null,
-    });
   }
 
   return points;
