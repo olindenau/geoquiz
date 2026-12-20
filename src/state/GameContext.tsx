@@ -19,7 +19,11 @@ import {
   type RoundPoint,
   type RoundSettings,
 } from '../lib/round';
-import { QuestionSelectionError, selectQuestionsForRound } from '../lib/questionSelection';
+import {
+  QuestionSelectionError,
+  getRoundCategories,
+  selectQuestionsForRound,
+} from '../lib/questionSelection';
 import { useQuestions } from './QuestionContext';
 
 export type GamePhase = 'idle' | 'locating' | 'playing' | 'finished';
@@ -135,17 +139,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const startRound = useCallback(
     async (settings: RoundSettings, originOverride?: Coordinate): Promise<boolean> => {
-      if (questions.length === 0) {
+      const roundCategories = getRoundCategories(questions, {
+        categories: selectedCategories,
+        language: questionLanguage,
+      });
+      const roundSettings: RoundSettings = { ...settings, pointCount: roundCategories.length };
+
+      if (roundCategories.length === 0) {
         const message =
-          'Es sind keine Fragen für die aktuelle Auswahl vorhanden. Bitte passe Fragen und Kategorien an.';
-        setState({ ...initialState, settings, error: message });
+          'Für die ausgewählte Fragensprache sind keine Kategorien mit Fragen aktiv. Bitte wähle eine Sprache und Kategorie mit Fragen aus.';
+        setState({ ...initialState, settings: roundSettings, error: message });
         Alert.alert('Runde nicht gestartet', message);
         return false;
       }
 
-      const settingsError = getRoundSettingsError(settings, questions.length);
+      const settingsError = getRoundSettingsError(roundSettings, questions.length);
       if (settingsError) {
-        setState({ ...initialState, settings, error: settingsError });
+        setState({ ...initialState, settings: roundSettings, error: settingsError });
         Alert.alert('Runde nicht gestartet', settingsError);
         return false;
       }
@@ -155,7 +165,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         ...initialState,
         phase: 'locating',
         isStarting: true,
-        settings,
+        settings: roundSettings,
         startStep: currentStep,
       });
 
@@ -164,7 +174,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (!granted && !originOverride) {
           const message =
             'Ohne Standortfreigabe kann GeoQuiz nicht starten. Erlaube die Standortnutzung und versuche es erneut.';
-          setState({ ...initialState, settings, error: message });
+          setState({ ...initialState, settings: roundSettings, error: message });
           Alert.alert('Runde nicht gestartet', message);
           return false;
         }
@@ -195,7 +205,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
         if (!currentPosition) {
           const message = 'Es konnte kein Startpunkt ermittelt werden. Bitte versuche es erneut.';
-          setState({ ...initialState, settings, error: message });
+          setState({ ...initialState, settings: roundSettings, error: message });
           Alert.alert('Runde nicht gestartet', message);
           return false;
         }
@@ -203,15 +213,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const origin = originOverride ?? currentPosition;
         currentStep = 'questions';
         setState((previous) => ({ ...previous, startStep: currentStep }));
-        const selectedQuestions = selectQuestionsForRound(questions, settings.pointCount, {
-          categories: selectedCategories,
+        const selectedQuestions = selectQuestionsForRound(questions, roundSettings.pointCount, {
+          categories: roundCategories,
           language: questionLanguage,
         });
 
         currentStep = 'geocheck';
         setState((previous) => ({ ...previous, startStep: currentStep }));
         const points = await withTimeout(
-          createGeoValidatedRoundPoints(origin, settings, selectedQuestions),
+          createGeoValidatedRoundPoints(origin, roundSettings, selectedQuestions),
           GEOCHECK_TIMEOUT_MS,
           'Die Online-Geoprüfung der Fragepunkte hat zu lange gedauert. Prüfe die Internetverbindung und versuche es erneut.',
         );
@@ -220,7 +230,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           phase: 'playing',
           origin,
           currentLocation: origin,
-          settings,
+          settings: roundSettings,
           points,
           activePointId: null,
           selectedAnswerIndex: null,

@@ -15,7 +15,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { StartStatusText } from '../components/StartStatusText';
 import type { Coordinate } from '../lib/haversine';
 import { MAP_TILE_CONFIG } from '../lib/mapView';
-import { filterQuestions } from '../lib/questionSelection';
+import { filterQuestions, getRoundCategories } from '../lib/questionSelection';
 import {
   DEFAULT_ROUND_SETTINGS,
   getRoundSettingsError,
@@ -58,15 +58,20 @@ export default function LocationPickerScreen() {
   const { startRound, isStarting, error, clearError } = useGame();
   const { questions, selectedCategories, questionLanguage, isLoaded } = useQuestions();
 
-  const settings = parseRoundSettings(
-    String(params.radius ?? DEFAULT_ROUND_SETTINGS.radiusMeters),
-    String(params.pointCount ?? DEFAULT_ROUND_SETTINGS.pointCount),
-    String(params.questionRadius ?? DEFAULT_ROUND_SETTINGS.questionRadiusMeters),
-  );
-  const availableQuestionCount = filterQuestions(questions, {
+  const selectionOptions = {
     categories: selectedCategories,
     language: questionLanguage,
-  }).length;
+  };
+  const categoryQuestionCount = getRoundCategories(questions, selectionOptions).length;
+  const settings = {
+    ...parseRoundSettings(
+      String(params.radius ?? DEFAULT_ROUND_SETTINGS.radiusMeters),
+      String(params.pointCount ?? DEFAULT_ROUND_SETTINGS.pointCount),
+      String(params.questionRadius ?? DEFAULT_ROUND_SETTINGS.questionRadiusMeters),
+    ),
+    pointCount: categoryQuestionCount,
+  };
+  const availableQuestionCount = filterQuestions(questions, selectionOptions).length;
   const settingsError = getRoundSettingsError(settings, availableQuestionCount);
   const initialCoordinate = selected ?? currentLocation;
   const tile = MAP_TILE_CONFIG.topographic;

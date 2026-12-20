@@ -16,6 +16,7 @@ type RoundSettingsModalProps = {
   visible: boolean;
   settings: RoundSettings;
   maxPointCount: number;
+  automaticPointCount: number;
   mapView: MapViewMode;
   onMapViewChange: (value: MapViewMode) => void;
   onClose: () => void;
@@ -28,6 +29,7 @@ export function RoundSettingsModal({
   visible,
   settings,
   maxPointCount,
+  automaticPointCount,
   mapView,
   onMapViewChange,
   onClose,
@@ -36,7 +38,6 @@ export function RoundSettingsModal({
   onOpenQuestions,
 }: RoundSettingsModalProps) {
   const [radiusInput, setRadiusInput] = useState(String(settings.radiusMeters));
-  const [pointCountInput, setPointCountInput] = useState(String(settings.pointCount));
   const [questionRadiusInput, setQuestionRadiusInput] = useState(
     String(settings.questionRadiusMeters),
   );
@@ -53,7 +54,11 @@ export function RoundSettingsModal({
       return;
     }
 
-    const nextSettings = parseRoundSettings(radiusInput, pointCountInput, questionRadiusInput);
+    const nextSettings = parseRoundSettings(
+      radiusInput,
+      String(automaticPointCount),
+      questionRadiusInput,
+    );
     const settingsError = getRoundSettingsError(nextSettings, maxPointCount);
     if (settingsError) {
       setValidationError(settingsError);
@@ -93,12 +98,12 @@ export function RoundSettingsModal({
             </Text>
             <RoundSettingsFields
               radiusInput={radiusInput}
-              pointCountInput={pointCountInput}
+              pointCountInput={String(automaticPointCount)}
+              pointCountLocked
               questionRadiusInput={questionRadiusInput}
               maxPointCount={maxPointCount}
               disabled={isApplying}
               onRadiusChange={(value) => updateValue(setRadiusInput, value)}
-              onPointCountChange={(value) => updateValue(setPointCountInput, value)}
               onQuestionRadiusChange={(value) => updateValue(setQuestionRadiusInput, value)}
             />
             {validationError && <Text style={styles.error}>{validationError}</Text>}

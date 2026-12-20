@@ -11,7 +11,7 @@ import { RoundSettingsModal } from '../components/RoundSettingsModal';
 import { ScoreHeader } from '../components/ScoreHeader';
 import { StartStatusText } from '../components/StartStatusText';
 import type { MapViewMode } from '../lib/mapView';
-import { filterQuestions } from '../lib/questionSelection';
+import { filterQuestions, getRoundCategories } from '../lib/questionSelection';
 import type { RoundSettings } from '../lib/round';
 import { useGame } from '../state/GameContext';
 import { useQuestions } from '../state/QuestionContext';
@@ -47,10 +47,12 @@ export default function GameScreen() {
     ? points.find((point) => point.id === activePointId) ?? null
     : null;
   const answeredCount = points.filter((point) => point.answered).length;
-  const availableQuestionCount = filterQuestions(questions, {
+  const selectionOptions = {
     categories: selectedCategories,
     language: questionLanguage,
-  }).length;
+  };
+  const availableQuestionCount = filterQuestions(questions, selectionOptions).length;
+  const categoryQuestionCount = getRoundCategories(questions, selectionOptions).length;
   const mapKey = origin
     ? `${origin.latitude}-${origin.longitude}-${settings.radiusMeters}-${settings.pointCount}-${settings.questionRadiusMeters}`
     : 'map-placeholder';
@@ -259,6 +261,7 @@ export default function GameScreen() {
           visible
           settings={settings}
           maxPointCount={availableQuestionCount}
+          automaticPointCount={categoryQuestionCount}
           mapView={mapView}
           onMapViewChange={changeMapView}
           onClose={() => setSettingsVisible(false)}

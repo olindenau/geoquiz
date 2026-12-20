@@ -78,6 +78,7 @@ export function QuizMap({
           urlTemplate={tile.url}
           maximumNativeZ={17}
           maximumZ={20}
+          zIndex={0}
         />
         <Circle
           center={origin}
@@ -85,6 +86,7 @@ export function QuizMap({
           fillColor={playFill}
           strokeColor={playStroke}
           strokeWidth={3}
+          zIndex={1}
         />
         {points.map((point) => {
           const categoryColor = getCategoryColor(point.question.category);
@@ -96,10 +98,16 @@ export function QuizMap({
               fillColor={withAlpha(categoryColor, point.answered ? 0.07 : isDark ? 0.24 : 0.15)}
               strokeColor={withAlpha(categoryColor, point.answered ? 0.45 : isDark ? 1 : 0.85)}
               strokeWidth={point.answered ? 2 : 3}
+              zIndex={1}
             />
           );
         })}
-        <Marker coordinate={currentLocation} title="Dein Standort" anchor={{ x: 0.5, y: 0.5 }}>
+        <Marker
+          coordinate={currentLocation}
+          title="Dein Standort"
+          anchor={{ x: 0.5, y: 0.5 }}
+          zIndex={2}
+        >
           <View collapsable={false} style={styles.userLocationContainer}>
             {heading === null || heading === undefined ? (
               <View style={styles.userLocation} />
@@ -121,6 +129,7 @@ export function QuizMap({
               coordinate={point.coordinate}
               title={point.answered ? 'Punkt geschafft' : point.question.category}
               anchor={{ x: 0.5, y: 0.5 }}
+              zIndex={2}
             >
               <View
                 collapsable={false}

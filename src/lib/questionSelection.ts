@@ -22,6 +22,13 @@ export function shuffleItems<T>(items: T[], random: () => number = Math.random):
   return result;
 }
 
+export function getRoundCategories(
+  questions: QuizQuestion[],
+  options: QuestionSelectionOptions = {},
+): string[] {
+  return [...new Set(filterQuestions(questions, options).map((question) => question.category))];
+}
+
 export function filterQuestions(
   questions: QuizQuestion[],
   options: QuestionSelectionOptions = {},

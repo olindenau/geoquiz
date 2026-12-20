@@ -11,7 +11,7 @@ import {
   getRoundSettingsError,
   parseRoundSettings,
 } from '../lib/round';
-import { filterQuestions } from '../lib/questionSelection';
+import { filterQuestions, getRoundCategories } from '../lib/questionSelection';
 import { useGame } from '../state/GameContext';
 import { useQuestions } from '../state/QuestionContext';
 import { colors } from '../theme';
@@ -25,21 +25,24 @@ export default function StartScreen() {
     isLoaded,
   } = useQuestions();
   const [radiusInput, setRadiusInput] = useState(String(DEFAULT_ROUND_SETTINGS.radiusMeters));
-  const [pointCountInput, setPointCountInput] = useState(
-    String(DEFAULT_ROUND_SETTINGS.pointCount),
-  );
   const [questionRadiusInput, setQuestionRadiusInput] = useState(
     String(DEFAULT_ROUND_SETTINGS.questionRadiusMeters),
   );
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const availableQuestionCount = filterQuestions(questions, {
+  const selectionOptions = {
     categories: selectedCategories,
     language: questionLanguage,
-  }).length;
+  };
+  const availableQuestionCount = filterQuestions(questions, selectionOptions).length;
+  const categoryQuestionCount = getRoundCategories(questions, selectionOptions).length;
 
   const readSettings = () => {
-    const settings = parseRoundSettings(radiusInput, pointCountInput, questionRadiusInput);
+    const settings = parseRoundSettings(
+      radiusInput,
+      String(categoryQuestionCount),
+      questionRadiusInput,
+    );
     const settingsError = getRoundSettingsError(settings, availableQuestionCount);
     if (settingsError) {
       setValidationError(settingsError);
@@ -102,17 +105,17 @@ export default function StartScreen() {
         )}
         <RoundSettingsFields
           radiusInput={radiusInput}
-          pointCountInput={pointCountInput}
+          pointCountInput={String(categoryQuestionCount)}
+          pointCountLocked
           questionRadiusInput={questionRadiusInput}
           maxPointCount={availableQuestionCount}
           disabled={isStarting || !isLoaded}
           onRadiusChange={(value) => updateValue(setRadiusInput, value)}
-          onPointCountChange={(value) => updateValue(setPointCountInput, value)}
           onQuestionRadiusChange={(value) => updateValue(setQuestionRadiusInput, value)}
         />
         <Text style={styles.hint}>
-          Fragensprache: {questionLanguage} · {selectedCategories.length} Kategorien aktiv ·{' '}
-          {availableQuestionCount} Fragen verfügbar
+          Fragensprache: {questionLanguage} · {categoryQuestionCount} Kategorien für diese Sprache ·{' '}
+          {categoryQuestionCount} Fragen pro Runde · {availableQuestionCount} Fragen verfügbar
         </Text>
         <PrimaryButton
           label={isStarting ? 'Runde wird vorbereitet …' : 'Runde starten'}

@@ -184,13 +184,26 @@ export default function QuestionsScreen() {
             {categories.map((category) => (
               <View key={category.name} style={styles.categoryCard}>
                 <View style={styles.categoryHeader}>
-                  <View style={[styles.colorDot, { backgroundColor: category.color }]} />
-                  <View style={styles.categoryTitleContainer}>
-                    <Text style={styles.categoryName}>{category.name}</Text>
-                    <Text style={styles.categoryMeta}>
-                      {category.questionCount} Fragen · {category.isBuiltIn ? 'Basiskategorie' : 'Eigene Kategorie'}
-                    </Text>
-                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Fragen der Kategorie ${category.name} ansehen`}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/category',
+                        params: { category: category.name },
+                      })
+                    }
+                    style={styles.categoryTile}
+                  >
+                    <View style={[styles.colorDot, { backgroundColor: category.color }]} />
+                    <View style={styles.categoryTitleContainer}>
+                      <Text style={styles.categoryName}>{category.name}</Text>
+                      <Text style={styles.categoryMeta}>
+                        {category.questionCount} Fragen · {category.isBuiltIn ? 'Basiskategorie' : 'Eigene Kategorie'}
+                      </Text>
+                      <Text style={styles.categoryOpen}>Fragen ansehen →</Text>
+                    </View>
+                  </Pressable>
                   <Switch
                     accessibilityLabel={`Kategorie ${category.name} für Runden aktivieren`}
                     value={category.enabled}
@@ -353,6 +366,19 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 12,
     backgroundColor: colors.surface,
+  },
+  categoryTile: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 64,
+  },
+  categoryOpen: {
+    color: colors.primaryDark,
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 5,
   },
   categoryHeader: {
     flexDirection: 'row',

@@ -6,10 +6,11 @@ Spazieren eine kleine Herausforderung suchen.
 
 ## Spielprinzip
 
-Auf dem Startbildschirm können Spielfeld-Radius, Anzahl der Fragepunkte und Fragenradius
-angegeben werden. Standard sind 1200 Meter, fünf Punkte und 30 Meter; für kurze Tests sind
-auch kleinere Werte möglich. Die drei Felder haben gleich große Eingabebereiche und verwenden
-dasselbe Systemfont-Layout.
+Auf dem Startbildschirm können Spielfeld-Radius und Fragenradius angegeben werden. Standard
+sind 1200 Meter und 30 Meter; für kurze Tests sind auch kleinere Werte möglich. Die Anzahl der
+Fragepunkte wird automatisch aus den aktiven Kategorien für die gewählte Fragensprache bestimmt:
+Es gibt eine Frage pro verfügbarer Kategorie. Die Felder haben gleich große Eingabebereiche und
+verwenden dasselbe Systemfont-Layout.
 
 Die Runde startet entweder um der aktuellen GPS-Position oder um einem selbst auf der Karte
 gewählten Startpunkt. Dazu auf „Startpunkt auf Karte wählen“ tippen, einen Punkt auf der Karte
@@ -31,8 +32,9 @@ Der Menübutton während des Spiels bietet:
 
 - **Kartenansicht:** Topografisch oder Straßenkarte. Der Wechsel erfolgt sofort und startet
   die aktuelle Runde nicht neu; Punkte und Punktestand bleiben erhalten.
-- **Neue Runde:** Übernimmt geänderte Radius-, Punktanzahl- und Fragenradius-Werte und startet
-  eine neue Runde um den aktuellen Standort. Der bisherige Spielstand wird zurückgesetzt.
+- **Neue Runde:** Übernimmt geänderte Radius- und Fragenradius-Werte sowie die aktuelle
+  Kategorieauswahl und startet eine neue Runde um den aktuellen Standort. Der bisherige
+  Spielstand wird zurückgesetzt.
 - **Fragen & Kategorien:** Öffnet die lokale Fragenverwaltung.
 - **Spiel beenden:** Beendet die Runde nach einer Sicherheitsabfrage und zeigt auch bei
   teilweisem Fortschritt das Ergebnis an.
@@ -51,6 +53,9 @@ Dort können:
 - eigene Fragen und eigene Kategorien nach einer Sicherheitsabfrage gelöscht werden,
 - JSON- oder CSV-Dateien importiert werden.
 
+Eine Kategorie-Kachel öffnet eine eigene Seite mit allen Fragen dieser Kategorie. Dort können
+Fragen aufgeklappt werden, um Antworten und Bibelstellen in Ruhe anzusehen.
+
 Die mit der App gelieferten Basisfragen können **nicht gelöscht oder verändert** werden; sie
 können nur einzeln oder als Kategorie abgewählt werden. Eigene Fragen und Kategorien werden
 lokal mit AsyncStorage auf dem Gerät gespeichert. Es gibt kein Backend und keine Synchronisation.
@@ -58,16 +63,13 @@ lokal mit AsyncStorage auf dem Gerät gespeichert. Es gibt kein Backend und kein
 Während einer laufenden Runde sind Import, Bearbeiten und Löschen gesperrt. Das verhindert, dass
 eine aktive Runde durch nachträglich geänderte Daten beeinflusst wird.
 
-### Gleichmäßige Kategorienauswahl
+### Automatische Fragenanzahl
 
-Für eine Runde werden nur Fragen der gewählten Fragensprache und aktiven Kategorien verwendet:
-
-- Bei mindestens so vielen Fragepunkten wie Kategorien wird gleichmäßig auf die Kategorien
-  verteilt. Fehlt in einer Kategorie ausreichend Fragen, werden Restplätze auf andere
-  Kategorien verteilt.
-- Bei **mehr aktiven Kategorien als Fragepunkten** werden zufällig nur so viele Kategorien
-  ausgewählt, wie Punkte vorhanden sind; pro gewählter Kategorie kommt eine Frage.
-- Innerhalb der Kategorien werden die Fragen gemischt.
+Für eine Runde werden nur Fragen der gewählten Fragensprache und aktiven Kategorien verwendet.
+Kategorien ohne Fragen in dieser Sprache werden nicht mitgezählt. Die App stellt **eine Frage pro
+verfügbarer ausgewählter Kategorie** und mischt die Fragen innerhalb der Kategorien. Beispielsweise
+ergeben zwei verfügbare Kategorien zwei Fragepunkte; wird nur „Altes Testament“ aktiviert, ein
+Fragepunkt.
 
 ### Manuelle Fragen
 
@@ -118,7 +120,11 @@ verwendet werden. Komma, Semikolon oder Tabulator als Trennzeichen werden erkann
 Anführungszeichen und Zeilenumbrüche in Feldern werden unterstützt. Ungültige Einträge werden
 mit Zeilennummer übersprungen und nach dem Import angezeigt.
 
-Die Beispielfragen stehen zusätzlich in [`src/data/questions.ts`](src/data/questions.ts).
+Die 200 deutschen Fragen aus dem lokalen Bible-Quiz-Projekt stehen in
+[`src/data/bibleQuizQuestions.ts`](src/data/bibleQuizQuestions.ts) und sind der Kategorie
+„Altes Testament“ zugeordnet. Die Antwortpositionen wurden deterministisch verteilt, damit nicht
+durchgehend Antwort A richtig ist. [`src/data/questions.ts`](src/data/questions.ts) kombiniert sie
+mit der vorhandenen Beispielfrage zum Neuen Testament.
 
 ## Karten und attributionen
 
@@ -206,7 +212,7 @@ npm run android
 Vor jeder Runde können im Startbildschirm beziehungsweise im Menü alle Werte geändert werden:
 
 - Spielfeld-Radius: 50–5000 Meter, Standard 1200 Meter
-- Fragepunkte: 1 bis zur Anzahl der für Sprache/Kategorien verfügbaren Fragen, Standard 5
+- Fragepunkte: automatisch eine pro verfügbarer ausgewählter Kategorie für die gewählte Sprache
 - Fragenradius: 10–200 Meter, Standard 30 Meter
 - Der Fragenradius muss mindestens 10 Meter kleiner als der Spielfeld-Radius sein.
 
@@ -219,9 +225,10 @@ Fragenradius wird keine Frage ausgelöst.
 
 ```text
 src/
-  app/                     Expo-Router-Screens: Start, Karte, Ergebnis, Fragen, Startpunkt
+  app/                     Expo-Router-Screens: Start, Karte, Ergebnis, Fragen, Kategorie, Startpunkt
   components/              Karte, Formular, Score, Buttons, Dialoge und Einstellungen
-  data/questions.ts        Mit der App gelieferte Beispielfragen
+  data/questions.ts        Kombinierte Beispielfragen
+  data/bibleQuizQuestions.ts 200 importierte Fragen aus dem Bible-Quiz
   lib/                     Haversine, Rundenerzeugung, Auswahl, Import, Geoprüfung
   state/                   React-Context für Spiel und lokale Fragenverwaltung
 tests/                     Logiktests für Import, Kategorien und Geoklassifikation

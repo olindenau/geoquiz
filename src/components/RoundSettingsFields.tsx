@@ -14,9 +14,10 @@ type RoundSettingsFieldsProps = {
   pointCountInput: string;
   questionRadiusInput: string;
   maxPointCount: number;
+  pointCountLocked?: boolean;
   disabled?: boolean;
   onRadiusChange: (value: string) => void;
-  onPointCountChange: (value: string) => void;
+  onPointCountChange?: (value: string) => void;
   onQuestionRadiusChange: (value: string) => void;
 };
 
@@ -25,6 +26,7 @@ export function RoundSettingsFields({
   pointCountInput,
   questionRadiusInput,
   maxPointCount,
+  pointCountLocked = false,
   disabled = false,
   onRadiusChange,
   onPointCountChange,
@@ -46,13 +48,18 @@ export function RoundSettingsFields({
         />
       </View>
       <View style={styles.setting}>
-        <Text style={styles.label}>Fragepunkte (1–{maxPointCount})</Text>
+        <Text style={styles.label}>
+          {pointCountLocked
+            ? 'Fragepunkte (automatisch: eine pro Kategorie)'
+            : `Fragepunkte (1–${maxPointCount})`}
+        </Text>
         <TextInput
           accessibilityLabel="Anzahl der Fragepunkte"
-          editable={!disabled}
+          accessibilityState={{ disabled: disabled || pointCountLocked }}
+          editable={!disabled && !pointCountLocked}
           keyboardType="number-pad"
           onChangeText={onPointCountChange}
-          style={styles.input}
+          style={[styles.input, pointCountLocked && styles.lockedInput]}
           value={pointCountInput}
         />
       </View>
@@ -85,6 +92,9 @@ const styles = StyleSheet.create({
     fontFamily: appFontFamily,
     fontSize: 16,
     fontWeight: '700',
+  },
+  lockedInput: {
+    backgroundColor: colors.background,
   },
   input: {
     minHeight: 52,
