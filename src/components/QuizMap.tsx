@@ -51,7 +51,11 @@ export function QuizMap({ origin, currentLocation, points, settings }: QuizMapPr
         showsMyLocationButton={false}
         toolbarEnabled={false}
       >
-        <UrlTile urlTemplate={MAP_TILE_URL} maximumZ={17} />
+        <UrlTile
+          urlTemplate={MAP_TILE_URL}
+          maximumNativeZ={17}
+          maximumZ={20}
+        />
         <Circle
           center={origin}
           radius={settings.radiusMeters}
