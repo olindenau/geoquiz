@@ -180,7 +180,9 @@ die Standortupdates werden während des Spiels weiterhin versucht.
 
 Über den Button **Spaziergeh-Quiz** auf der Startseite markierst du eine Wegstrecke direkt auf der
 Karte: Tippe nacheinander auf die Karte, um Wegpunkte zu setzen (die Strecke wird als Linie
-angezeigt). Mit „Alle Wegpunkte gesetzt" öffnest du das Formular, in dem du die **Anzahl der
+angezeigt). Der **aktuelle Standort ist der Ausgangspunkt** der Strecke und wird beim Öffnen
+automatisch als erster Wegpunkt gesetzt; über den Button „Aktuellen Standort verwenden“ kannst du
+die Karte jederzeit auf deine Position zoomen. Mit „Alle Wegpunkte gesetzt" öffnest du das Formular, in dem du die **Anzahl der
 Fragen** und den **Umkreis (Fragenradius)** angibst. Die Fragepunkte werden dann gleichmäßig
 entlang der Strecke platziert – die Strecke wird in gleich lange Abschnitte geteilt und pro
 Abschnitt wird die Frage in seiner Mitte gesetzt. Danach folgt wie bei der normalen Runde die

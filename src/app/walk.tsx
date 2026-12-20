@@ -1,5 +1,6 @@
+import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Platform,
   ScrollView,
@@ -30,11 +31,26 @@ const DEFAULT_REGION = {
   longitudeDelta: 5,
 };
 
+function regionFor(coordinate: Coordinate, radiusMeters: number) {
+  return {
+    latitude: coordinate.latitude,
+    longitude: coordinate.longitude,
+    latitudeDelta: Math.max(0.005, (radiusMeters * 2.5) / 111_320),
+    longitudeDelta: Math.max(
+      0.005,
+      (radiusMeters * 2.5) /
+        (111_320 * Math.max(0.2, Math.cos((coordinate.latitude * Math.PI) / 180))),
+    ),
+  };
+}
+
 export default function WalkScreen() {
   const { startWalkRound, isStarting } = useGame();
   const { questions, selectedCategories, questionLanguage, isLoaded } = useQuestions();
+  const mapRef = useRef<MapView>(null);
   const [step, setStep] = useState<'map' | 'settings'>('map');
   const [waypoints, setWaypoints] = useState<Coordinate[]>([]);
+  const [currentLocation, setCurrentLocation] = useState<Coordinate | null>(null);
   const [pointCountInput, setPointCountInput] = useState(
     String(DEFAULT_ROUND_SETTINGS.pointCount),
   );
@@ -45,6 +61,45 @@ export default function WalkScreen() {
 
   const tile = MAP_TILE_CONFIG.topographic;
   const first = waypoints[0];
+
+  const loadCurrentLocation = async (requestPermission: boolean) => {
+    setError(null);
+    try {
+      let permission = await Location.getForegroundPermissionsAsync();
+      if (!permission.granted && requestPermission) {
+        permission = await Location.requestForegroundPermissionsAsync();
+      }
+      if (!permission.granted) {
+        if (requestPermission) {
+          setError(
+            'Ohne Standortfreigabe kann der aktuelle Standort nicht geladen werden. Du kannst Wegpunkte auch direkt auf der Karte setzen.',
+          );
+        }
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const coordinate = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      };
+      setCurrentLocation(coordinate);
+      // Der aktuelle Standort ist der Ausgangspunkt der Strecke, solange noch
+      // kein eigener Wegpunkt gesetzt wurde.
+      setWaypoints((previous) => (previous.length === 0 ? [coordinate] : previous));
+      mapRef.current?.animateToRegion(regionFor(coordinate, 500), 400);
+    } catch {
+      if (requestPermission) {
+        setError('Der aktuelle Standort konnte nicht ermittelt werden. Tippe stattdessen auf die Karte.');
+      }
+    }
+  };
+
+  useEffect(() => {
+    // Der asynchrone Standortload darf den ersten Render nicht blockieren.
+    void Promise.resolve().then(() => loadCurrentLocation(false));
+  }, []);
 
   const addWaypoint = (coordinate: Coordinate) => {
     setError(null);
@@ -150,6 +205,7 @@ export default function WalkScreen() {
       {error && <Text style={styles.error}>{error}</Text>}
       <View style={styles.mapContainer}>
         <MapView
+          ref={mapRef}
           style={StyleSheet.absoluteFill}
           initialRegion={first ? { ...first, latitudeDelta: 0.05, longitudeDelta: 0.05 } : DEFAULT_REGION}
           mapType={Platform.OS === 'android' ? 'none' : 'standard'}
@@ -175,6 +231,11 @@ export default function WalkScreen() {
               </View>
             </Marker>
           ))}
+          {currentLocation && waypoints[0] !== currentLocation && (
+            <Marker coordinate={currentLocation} title="Aktueller Standort" zIndex={2}>
+              <View style={styles.currentLocationDot} />
+            </Marker>
+          )}
         </MapView>
         <View style={styles.attribution} pointerEvents="none">
           {tile.attribution.map((line) => (
@@ -183,6 +244,11 @@ export default function WalkScreen() {
         </View>
       </View>
       <View style={styles.actions}>
+        <PrimaryButton
+          label="Aktuellen Standort verwenden"
+          variant="secondary"
+          onPress={() => void loadCurrentLocation(true)}
+        />
         <PrimaryButton
           label="Wegpunkt rückgängig"
           variant="secondary"
@@ -253,6 +319,14 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: 18,
     fontWeight: '900',
+  },
+  currentLocationDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    borderWidth: 4,
+    borderColor: colors.white,
   },
   attribution: {
     position: 'absolute',
