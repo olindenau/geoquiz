@@ -93,7 +93,7 @@ async function fetchNominatim(
     return (await response.json()) as NominatimResult;
   } catch {
     throw new GeoValidationError(
-      'Die Geoprüfung ist gerade nicht erreichbar. Bitte versuche den Rundenstart in einem Moment erneut.',
+      'Die Online-Geoprüfung ist nicht erreichbar. Prüfe die Internetverbindung und versuche den Rundenstart erneut.',
     );
   } finally {
     clearTimeout(timeout);

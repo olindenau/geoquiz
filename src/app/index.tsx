@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
 import { RoundSettingsFields } from '../components/RoundSettingsFields';
+import { StartStatusText } from '../components/StartStatusText';
 import {
   DEFAULT_ROUND_SETTINGS,
   getRoundSettingsError,
@@ -93,6 +94,12 @@ export default function StartScreen() {
         <Text style={styles.description}>
           Laufe zu geheimen Punkten auf der Karte und beantworte an jedem Punkt eine Frage.
         </Text>
+        <StartStatusText />
+        {displayedError && (
+          <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.error}>
+            {displayedError}
+          </Text>
+        )}
         <RoundSettingsFields
           radiusInput={radiusInput}
           pointCountInput={pointCountInput}
@@ -124,11 +131,6 @@ export default function StartScreen() {
           onPress={() => router.push('/questions')}
           disabled={!isLoaded}
         />
-        {displayedError && (
-          <Text accessibilityLiveRegion="polite" style={styles.error}>
-            {displayedError}
-          </Text>
-        )}
       </ScrollView>
     </SafeAreaView>
   );

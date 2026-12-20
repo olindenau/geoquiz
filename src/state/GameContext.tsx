@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { Alert } from 'react-native';
 
+import { TimeoutError, withTimeout } from '../lib/async';
 import type { Coordinate } from '../lib/haversine';
 import { GeoValidationError, createGeoValidatedRoundPoints } from '../lib/geoValidation';
 import {
@@ -23,6 +24,11 @@ import { useQuestions } from './QuestionContext';
 
 export type GamePhase = 'idle' | 'locating' | 'playing' | 'finished';
 export type RoundEndReason = 'completed' | 'manual' | null;
+export type StartStep = 'permission' | 'location' | 'questions' | 'geocheck';
+
+const PERMISSION_TIMEOUT_MS = 60_000;
+const LOCATION_TIMEOUT_MS = 15_000;
+const GEOCHECK_TIMEOUT_MS = 60_000;
 
 type GameState = {
   phase: GamePhase;
@@ -36,6 +42,7 @@ type GameState = {
   error: string | null;
   isStarting: boolean;
   endReason: RoundEndReason;
+  startStep: StartStep | null;
 };
 
 type GameContextValue = GameState & {
@@ -60,6 +67,7 @@ const initialState: GameState = {
   error: null,
   isStarting: false,
   endReason: null,
+  startStep: null,
 };
 
 const GameContext = createContext<GameContextValue | undefined>(undefined);
@@ -94,16 +102,27 @@ async function requestLocationAccess(): Promise<boolean> {
     return true;
   }
 
-  const confirmed = await askForPermissionRationale();
+  const confirmed = await withTimeout(
+    askForPermissionRationale(),
+    PERMISSION_TIMEOUT_MS,
+    'Die Standortfreigabe wurde nicht rechtzeitig bestätigt. Bitte versuche es erneut.',
+  );
   if (!confirmed) {
     return false;
   }
 
-  const requestedPermission = await Location.requestForegroundPermissionsAsync();
+  const requestedPermission = await withTimeout(
+    Location.requestForegroundPermissionsAsync(),
+    PERMISSION_TIMEOUT_MS,
+    'Die Standortfreigabe wurde nicht rechtzeitig bestätigt. Bitte versuche es erneut.',
+  );
   return requestedPermission.granted;
 }
 
 function locationErrorMessage(error: unknown): string {
+  if (error instanceof TimeoutError) {
+    return error.message;
+  }
   if (error instanceof Error) {
     return 'Der Standort konnte nicht ermittelt werden. Bitte aktiviere die Ortungsdienste und versuche es erneut.';
   }
@@ -117,48 +136,85 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const startRound = useCallback(
     async (settings: RoundSettings, originOverride?: Coordinate): Promise<boolean> => {
       if (questions.length === 0) {
-        setState({
-          ...initialState,
-          settings,
-          error: 'Es sind keine Fragen für die aktuelle Auswahl vorhanden. Bitte passe Fragen und Kategorien an.',
-        });
+        const message =
+          'Es sind keine Fragen für die aktuelle Auswahl vorhanden. Bitte passe Fragen und Kategorien an.';
+        setState({ ...initialState, settings, error: message });
+        Alert.alert('Runde nicht gestartet', message);
         return false;
       }
 
       const settingsError = getRoundSettingsError(settings, questions.length);
       if (settingsError) {
         setState({ ...initialState, settings, error: settingsError });
+        Alert.alert('Runde nicht gestartet', settingsError);
         return false;
       }
 
-      setState({ ...initialState, phase: 'locating', isStarting: true, settings });
+      let currentStep: StartStep = 'permission';
+      setState({
+        ...initialState,
+        phase: 'locating',
+        isStarting: true,
+        settings,
+        startStep: currentStep,
+      });
 
       try {
         const granted = await requestLocationAccess();
-        if (!granted) {
-          setState({
-            ...initialState,
-            settings,
-            error:
-              'Ohne Standortfreigabe kann GeoQuiz nicht starten. Erlaube die Standortnutzung und versuche es erneut.',
-          });
+        if (!granted && !originOverride) {
+          const message =
+            'Ohne Standortfreigabe kann GeoQuiz nicht starten. Erlaube die Standortnutzung und versuche es erneut.';
+          setState({ ...initialState, settings, error: message });
+          Alert.alert('Runde nicht gestartet', message);
           return false;
         }
 
-        const position = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        const currentPosition: Coordinate = {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        };
-        // Bei manueller Auswahl dient der gewählte Punkt als anfängliche Position.
+        let currentPosition = originOverride ?? null;
+        if (granted) {
+          currentStep = 'location';
+          setState((previous) => ({ ...previous, startStep: currentStep }));
+          try {
+            const position = await withTimeout(
+              Location.getCurrentPositionAsync({
+                accuracy: Location.Accuracy.Balanced,
+              }),
+              LOCATION_TIMEOUT_MS,
+              'Der Standort konnte nicht rechtzeitig ermittelt werden. Prüfe die Ortungsdienste und versuche es erneut.',
+            );
+            currentPosition = {
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+            };
+          } catch (error) {
+            if (!originOverride) {
+              throw error;
+            }
+            // Ein manuell gewählter Startpunkt darf auch ohne sofortigen GPS-Fix starten.
+          }
+        }
+
+        if (!currentPosition) {
+          const message = 'Es konnte kein Startpunkt ermittelt werden. Bitte versuche es erneut.';
+          setState({ ...initialState, settings, error: message });
+          Alert.alert('Runde nicht gestartet', message);
+          return false;
+        }
+
         const origin = originOverride ?? currentPosition;
+        currentStep = 'questions';
+        setState((previous) => ({ ...previous, startStep: currentStep }));
         const selectedQuestions = selectQuestionsForRound(questions, settings.pointCount, {
           categories: selectedCategories,
           language: questionLanguage,
         });
-        const points = await createGeoValidatedRoundPoints(origin, settings, selectedQuestions);
+
+        currentStep = 'geocheck';
+        setState((previous) => ({ ...previous, startStep: currentStep }));
+        const points = await withTimeout(
+          createGeoValidatedRoundPoints(origin, settings, selectedQuestions),
+          GEOCHECK_TIMEOUT_MS,
+          'Die Online-Geoprüfung der Fragepunkte hat zu lange gedauert. Prüfe die Internetverbindung und versuche es erneut.',
+        );
 
         setState({
           phase: 'playing',
@@ -172,19 +228,28 @@ export function GameProvider({ children }: { children: ReactNode }) {
           error: null,
           isStarting: false,
           endReason: null,
+          startStep: null,
         });
         return true;
       } catch (error) {
         const message =
-          error instanceof QuestionSelectionError || error instanceof GeoValidationError
+          error instanceof QuestionSelectionError ||
+          error instanceof GeoValidationError ||
+          error instanceof TimeoutError
             ? error.message
-            : locationErrorMessage(error);
+            : currentStep === 'geocheck'
+              ? 'Die Fragepunkte konnten nicht vorbereitet werden. Bitte prüfe die Internetverbindung und versuche es erneut.'
+              : currentStep === 'questions'
+                ? 'Die Fragen konnten nicht ausgewählt werden. Bitte prüfe Fragen und Kategorien.'
+                : locationErrorMessage(error);
         setState((previous) => ({
           ...previous,
           phase: 'idle',
           isStarting: false,
+          startStep: null,
           error: message,
         }));
+        Alert.alert('Runde nicht gestartet', message);
         return false;
       }
     },

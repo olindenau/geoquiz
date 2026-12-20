@@ -12,6 +12,7 @@ import MapView, { Circle, Marker, UrlTile } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
+import { StartStatusText } from '../components/StartStatusText';
 import type { Coordinate } from '../lib/haversine';
 import { MAP_TILE_CONFIG } from '../lib/mapView';
 import { filterQuestions } from '../lib/questionSelection';
@@ -134,6 +135,12 @@ export default function LocationPickerScreen() {
       <Text style={styles.description}>
         Tippe auf die Karte. Von diesem Punkt aus werden die Fragepunkte erzeugt.
       </Text>
+      <StartStatusText />
+      {(localError || error || settingsError) && (
+        <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.error}>
+          {localError ?? error ?? settingsError}
+        </Text>
+      )}
       <View style={styles.mapContainer}>
         <MapView
           ref={mapRef}
@@ -178,9 +185,6 @@ export default function LocationPickerScreen() {
           ))}
         </View>
       </View>
-      {(localError || error || settingsError) && (
-        <Text style={styles.error}>{localError ?? error ?? settingsError}</Text>
-      )}
       <View style={styles.actions}>
         <PrimaryButton
           label="Aktuellen Standort verwenden"

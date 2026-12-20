@@ -9,6 +9,7 @@ import { QuestionDialog } from '../components/QuestionDialog';
 import { QuizMap } from '../components/QuizMap';
 import { RoundSettingsModal } from '../components/RoundSettingsModal';
 import { ScoreHeader } from '../components/ScoreHeader';
+import { StartStatusText } from '../components/StartStatusText';
 import type { MapViewMode } from '../lib/mapView';
 import { filterQuestions } from '../lib/questionSelection';
 import type { RoundSettings } from '../lib/round';
@@ -203,7 +204,7 @@ export default function GameScreen() {
     return (
       <SafeAreaView style={styles.messageScreen}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.messageText}>Standort und Fragepunkte werden vorbereitet …</Text>
+        <StartStatusText />
       </SafeAreaView>
     );
   }
