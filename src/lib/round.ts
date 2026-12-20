@@ -128,6 +128,53 @@ export function getRoundSettingsError(
   return null;
 }
 
+/**
+ * Erzeugt eine einzelne Zielkoordinate innerhalb des Spielfelds.
+ * Bereits akzeptierte Koordinaten werden für den Mindestabstand berücksichtigt.
+ */
+export function createRoundPointCoordinate(
+  origin: Coordinate,
+  settings: RoundSettings,
+  existingCoordinates: Coordinate[] = [],
+  random: () => number = Math.random,
+): Coordinate {
+  const { radiusMeters, questionRadiusMeters } = settings;
+  const minimumDistance = Math.min(
+    MIN_POINT_RADIUS_METERS,
+    Math.max(questionRadiusMeters + QUESTION_RADIUS_BUFFER_METERS, radiusMeters * 0.5),
+  );
+  const minimumSeparation = Math.min(
+    MIN_POINT_SEPARATION_METERS,
+    Math.max(questionRadiusMeters + 5, radiusMeters * 0.2),
+  );
+  const separationFrom = (candidate: Coordinate): number => {
+    if (existingCoordinates.length === 0) {
+      return Number.POSITIVE_INFINITY;
+    }
+    return Math.min(...existingCoordinates.map((existing) => haversine(candidate, existing)));
+  };
+
+  let bestCoordinate = destination(origin, minimumDistance, random() * Math.PI * 2);
+  let bestSeparation = separationFrom(bestCoordinate);
+
+  // Versuche, sehr nah beieinanderliegende Ziele zu vermeiden.
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const distance =
+      minimumDistance + random() * Math.max(0, radiusMeters - minimumDistance);
+    const candidate = destination(origin, distance, random() * Math.PI * 2);
+    const separation = separationFrom(candidate);
+    if (separation >= minimumSeparation) {
+      return candidate;
+    }
+    if (separation > bestSeparation) {
+      bestCoordinate = candidate;
+      bestSeparation = separation;
+    }
+  }
+
+  return bestCoordinate;
+}
+
 /** Erzeugt die konfigurierte Anzahl eindeutiger Ziele und mischt die Fragen. */
 export function createRoundPointsWithSettings(
   origin: Coordinate,
@@ -140,35 +187,17 @@ export function createRoundPointsWithSettings(
     throw new Error(settingsError);
   }
 
-  const { radiusMeters, pointCount, questionRadiusMeters } = settings;
+  const { pointCount } = settings;
   const selectedQuestions = shuffledQuestions(questionSet, random).slice(0, pointCount);
-  const minimumDistance = Math.min(
-    MIN_POINT_RADIUS_METERS,
-    Math.max(questionRadiusMeters + QUESTION_RADIUS_BUFFER_METERS, radiusMeters * 0.5),
-  );
-  const minimumSeparation = Math.min(
-    MIN_POINT_SEPARATION_METERS,
-    Math.max(questionRadiusMeters + 5, radiusMeters * 0.2),
-  );
   const points: RoundPoint[] = [];
 
   for (let index = 0; index < pointCount; index += 1) {
-    let coordinate = destination(origin, minimumDistance, random() * Math.PI * 2);
-
-    // Versuche, sehr nah beieinanderliegende Ziele zu vermeiden.
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      const distance =
-        minimumDistance + random() * Math.max(0, radiusMeters - minimumDistance);
-      const candidate = destination(origin, distance, random() * Math.PI * 2);
-      coordinate = candidate;
-      if (
-        points.every(
-          (point) => haversine(candidate, point.coordinate) >= minimumSeparation,
-        )
-      ) {
-        break;
-      }
-    }
+    const coordinate = createRoundPointCoordinate(
+      origin,
+      settings,
+      points.map((point) => point.coordinate),
+      random,
+    );
 
     points.push({
       id: `point-${index + 1}`,

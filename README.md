@@ -150,7 +150,10 @@ Vor dem Start werden die Kandidaten über die öffentliche Nominatim-Schnittstel
 OpenStreetMap geprüft. Für Kandidaten verwendet die App zusätzlich den Nominatim-
 `natural`-Layer, sucht konservativ nach Wasser-/Weg-Tags und vergleicht das Länderkürzel mit
 dem Startland. Anfragen werden sequenziell mit einer Pause von etwa einer Sekunde aufgerufen,
-um das Nutzungslimit einzuhalten.
+um das Nutzungslimit einzuhalten. Wird ein Punkt als Wasser oder außerhalb des Startlands
+abgelehnt, bleibt jeder bereits gültige Punkt unverändert. Nur der abgelehnte Punkt wird bis zu
+fünf Mal neu erzeugt; dabei werden die akzeptierten und übrigen Punkte für den Mindestabstand
+berücksichtigt.
 
 **Wichtige Einschränkung:** Nominatim ist eine Best-Effort-Suche, keine vollständige geometrische
 Wasser- oder Grenzprüfung. Sehr kleine Wasserflächen oder ungewohnte OSM-Tagging können

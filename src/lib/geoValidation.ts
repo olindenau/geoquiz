@@ -1,5 +1,6 @@
 import type { Coordinate } from './haversine';
 import {
+  createRoundPointCoordinate,
   createRoundPointsWithSettings,
   type RoundPoint,
   type RoundSettings,
@@ -9,7 +10,7 @@ import type { QuizQuestion } from '../data/questions';
 const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/reverse';
 const REQUEST_DELAY_MS = 1100;
 const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_GENERATION_ATTEMPTS = 3;
+const MAX_POINT_ATTEMPTS = 5;
 
 export class GeoValidationError extends Error {
   constructor(message: string) {
@@ -137,9 +138,11 @@ async function checkPoint(
 }
 
 /**
- * Erzeugt eine Runde und prüft die Kandidaten über OpenStreetMap/Nominatim.
- * Die öffentliche Schnittstelle wird sequenziell mit Pause aufgerufen, um ihr
- * Nutzungslimit von höchstens einer Anfrage pro Sekunde einzuhalten.
+ * Erzeugt eine Runde und prüft jeden Kandidaten über OpenStreetMap/Nominatim.
+ * Gültig geprüfte Punkte bleiben unverändert. Ein abgelehnter Punkt wird einzeln
+ * neu erzeugt; dabei werden die bereits akzeptierten und übrigen Punkte für den
+ * Mindestabstand berücksichtigt. Die öffentliche Schnittstelle wird sequenziell
+ * mit Pause aufgerufen, um ihr Nutzungslimit einzuhalten.
  */
 export async function createGeoValidatedRoundPoints(
   origin: Coordinate,
@@ -147,33 +150,57 @@ export async function createGeoValidatedRoundPoints(
   questionSet: QuizQuestion[],
   random: () => number = Math.random,
   fetcher: FetchLike = fetch,
+  requestDelayMs: number = REQUEST_DELAY_MS,
 ): Promise<RoundPoint[]> {
   const originCountryCode = await getOriginCountryCode(origin, fetcher);
-  let lastRejection = '';
+  const candidates = createRoundPointsWithSettings(origin, settings, questionSet, random);
+  const validatedPoints: RoundPoint[] = [];
 
-  for (let attempt = 0; attempt < MAX_GENERATION_ATTEMPTS; attempt += 1) {
-    const points = createRoundPointsWithSettings(origin, settings, questionSet, random);
-    let rejected = false;
+  for (let pointIndex = 0; pointIndex < candidates.length; pointIndex += 1) {
+    let candidate = { ...candidates[pointIndex] };
+    let lastRejection = '';
+    let accepted = false;
 
-    for (let index = 0; index < points.length; index += 1) {
-      await wait(REQUEST_DELAY_MS);
-      const decision = await checkPoint(points[index].coordinate, originCountryCode, fetcher);
-      if (decision !== 'ok') {
-        lastRejection =
-          decision === 'water'
-            ? 'Ein Fragepunkt lag in Wasser.'
-            : 'Ein Fragepunkt lag außerhalb des Startlands.';
-        rejected = true;
+    for (let attempt = 0; attempt < MAX_POINT_ATTEMPTS; attempt += 1) {
+      if (requestDelayMs > 0) {
+        await wait(requestDelayMs);
+      }
+      const decision = await checkPoint(candidate.coordinate, originCountryCode, fetcher);
+      if (decision === 'ok') {
+        validatedPoints.push(candidate);
+        accepted = true;
         break;
+      }
+
+      lastRejection =
+        decision === 'water'
+          ? 'Ein Fragepunkt lag in Wasser.'
+          : 'Ein Fragepunkt lag außerhalb des Startlands.';
+
+      if (attempt + 1 < MAX_POINT_ATTEMPTS) {
+        const referenceCoordinates = [
+          ...validatedPoints.map((point) => point.coordinate),
+          candidate.coordinate,
+          ...candidates.slice(pointIndex + 1).map((point) => point.coordinate),
+        ];
+        candidate = {
+          ...candidate,
+          coordinate: createRoundPointCoordinate(
+            origin,
+            settings,
+            referenceCoordinates,
+            random,
+          ),
+        };
       }
     }
 
-    if (!rejected) {
-      return points;
+    if (!accepted) {
+      throw new GeoValidationError(
+        `${lastRejection} Der Fragepunkt ${pointIndex + 1} konnte nach mehreren Versuchen nicht sicher ersetzt werden. Bitte versuche den Rundenstart erneut.`,
+      );
     }
   }
 
-  throw new GeoValidationError(
-    `${lastRejection} Bitte starte die Runde mit einem anderen Startpunkt oder kleinerem Radius erneut.`,
-  );
+  return validatedPoints;
 }
