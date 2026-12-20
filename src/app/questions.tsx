@@ -25,44 +25,25 @@ import { appFontFamily, colors } from '../theme';
 export default function QuestionsScreen() {
   const { phase } = useGame();
   const {
-    allQuestions,
     categories,
     availableLanguages,
     questionLanguage,
     setQuestionLanguage,
-    disabledQuestionIds,
     isLoaded,
-    toggleQuestion,
     toggleCategory,
     addQuestions,
-    updateQuestion,
-    deleteQuestion,
     deleteCategory,
   } = useQuestions();
   const [formVisible, setFormVisible] = useState(false);
-  const [editingQuestion, setEditingQuestion] = useState<QuizQuestion | null>(null);
   const [importing, setImporting] = useState(false);
   const readOnly = phase === 'playing' || phase === 'locating';
 
   const openAddForm = () => {
-    setEditingQuestion(null);
-    setFormVisible(true);
-  };
-
-  const openEditForm = (question: QuizQuestion) => {
-    setEditingQuestion(question);
     setFormVisible(true);
   };
 
   const saveQuestion = (question: QuizQuestion) => {
-    if (editingQuestion) {
-      const updated = updateQuestion(editingQuestion.id, question);
-      if (!updated) {
-        Alert.alert('Nicht bearbeitbar', 'Mit der App gelieferte Fragen können nur abgewählt werden.');
-      }
-    } else {
-      addQuestions([question]);
-    }
+    addQuestions([question]);
     setFormVisible(false);
   };
 
@@ -96,28 +77,6 @@ export default function QuestionsScreen() {
     } finally {
       setImporting(false);
     }
-  };
-
-  const confirmDeleteQuestion = (question: QuizQuestion) => {
-    if (readOnly || question.isBuiltIn) {
-      return;
-    }
-    Alert.alert(
-      'Frage löschen?',
-      `„${question.question}“ wird lokal gelöscht.`,
-      [
-        { text: 'Abbrechen', style: 'cancel' },
-        {
-          text: 'Löschen',
-          style: 'destructive',
-          onPress: () => {
-            if (!deleteQuestion(question.id)) {
-              Alert.alert('Nicht löschbar', 'Diese Frage ist mit der App geliefert.');
-            }
-          },
-        },
-      ],
-    );
   };
 
   const confirmDeleteCategory = (categoryName: string) => {
@@ -221,51 +180,17 @@ export default function QuestionsScreen() {
               </View>
             ))}
 
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Fragen</Text>
-              <PrimaryButton
-                label="Hinzufügen"
-                variant="secondary"
-                onPress={openAddForm}
-                disabled={readOnly}
-              />
-            </View>
-            {allQuestions.map((question) => {
-              const individuallyEnabled = !disabledQuestionIds.includes(question.id);
-              return (
-                <View key={question.id} style={styles.questionCard}>
-                  <View style={styles.questionHeader}>
-                    <View style={styles.questionTitleContainer}>
-                      <Text style={styles.questionText}>{question.question}</Text>
-                      <Text style={styles.questionMeta}>
-                        {question.category} · {question.language} · {question.isBuiltIn ? 'Basisfrage' : 'Eigene Frage'}
-                      </Text>
-                    </View>
-                    <Switch
-                      accessibilityLabel={`Frage ${question.question} aktivieren`}
-                      value={individuallyEnabled}
-                      onValueChange={() => toggleQuestion(question.id)}
-                    />
-                  </View>
-                  {!question.isBuiltIn && (
-                    <View style={styles.questionActions}>
-                      <PrimaryButton
-                        label="Bearbeiten"
-                        variant="secondary"
-                        onPress={() => openEditForm(question)}
-                        disabled={readOnly}
-                      />
-                      <PrimaryButton
-                        label="Löschen"
-                        variant="danger"
-                        onPress={() => confirmDeleteQuestion(question)}
-                        disabled={readOnly}
-                      />
-                    </View>
-                  )}
-                </View>
-              );
-            })}
+            <Text style={styles.sectionTitle}>Eigene Fragen</Text>
+            <Text style={styles.description}>
+              Fragen lassen sich in der Kategorie-Detailseite („Fragen ansehen →“) anzeigen,
+              aktivieren, bearbeiten oder löschen. Hier kannst du neue Fragen anlegen oder importieren.
+            </Text>
+            <PrimaryButton
+              label="Frage hinzufügen"
+              variant="secondary"
+              onPress={openAddForm}
+              disabled={readOnly}
+            />
 
             <Text style={styles.sectionTitle}>JSON/CSV importieren</Text>
             <PrimaryButton
@@ -280,7 +205,6 @@ export default function QuestionsScreen() {
       {formVisible && (
         <QuestionFormModal
           visible
-          initialQuestion={editingQuestion}
           onClose={() => setFormVisible(false)}
           onSave={saveQuestion}
         />
@@ -326,12 +250,6 @@ const styles = StyleSheet.create({
     fontSize: 23,
     fontWeight: '800',
     marginTop: 10,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
   },
   wrapRow: {
     flexDirection: 'row',
@@ -402,37 +320,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 14,
     marginTop: 2,
-  },
-  questionCard: {
-    padding: 12,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  questionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  questionTitleContainer: {
-    flex: 1,
-  },
-  questionText: {
-    color: colors.text,
-    fontSize: 17,
-    lineHeight: 23,
-    fontWeight: '700',
-  },
-  questionMeta: {
-    color: colors.muted,
-    fontSize: 14,
-    marginTop: 4,
-  },
-  questionActions: {
-    flexDirection: 'row',
-    gap: 8,
   },
   formatText: {
     color: colors.muted,

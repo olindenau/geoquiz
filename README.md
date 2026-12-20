@@ -6,11 +6,12 @@ Spazieren eine kleine Herausforderung suchen.
 
 ## Spielprinzip
 
-Auf dem Startbildschirm können Spielfeld-Radius und Fragenradius angegeben werden. Standard
-sind 1200 Meter und 30 Meter; für kurze Tests sind auch kleinere Werte möglich. Die Anzahl der
-Fragepunkte wird automatisch aus den aktiven Kategorien für die gewählte Fragensprache bestimmt:
-Es gibt eine Frage pro verfügbarer Kategorie. Die Felder haben gleich große Eingabebereiche und
-verwenden dasselbe Systemfont-Layout.
+Auf dem Startbildschirm können Spielfeld-Radius, Fragepunkte und Fragenradius angegeben werden.
+Standard sind 1200 Meter Spielfeld-Radius, 5 Fragepunkte und 30 Meter Fragenradius; für kurze
+Tests sind auch kleinere Werte möglich. Die Startseite zeigt an, wie viele Fragen für die
+gewählte Fragensprache und die aktiven Kategorien insgesamt verfügbar sind. Die gewählte
+Anzahl der Fragepunkte darf diese verfügbare Fragenzahl nicht überschreiten. Die Felder haben
+gleich große Eingabebereiche und verwenden dasselbe Systemfont-Layout.
 
 Die Runde startet entweder um der aktuellen GPS-Position oder um einem selbst auf der Karte
 gewählten Startpunkt. Dazu auf „Startpunkt auf Karte wählen“ tippen, einen Punkt auf der Karte
@@ -49,12 +50,14 @@ Dort können:
 
 - die Fragensprache per ISO-Sprachkürzel (zum Beispiel `de` oder `en`) ausgewählt werden,
 - mehrere Kategorien gleichzeitig für kommende Runden ein- oder abgewählt werden,
-- eigene Fragen manuell hinzugefügt und bearbeitet werden,
-- eigene Fragen und eigene Kategorien nach einer Sicherheitsabfrage gelöscht werden,
+- eigene Fragen manuell hinzugefügt werden,
+- eigene Kategorien nach einer Sicherheitsabfrage gelöscht werden,
 - JSON- oder CSV-Dateien importiert werden.
 
-Eine Kategorie-Kachel öffnet eine eigene Seite mit allen Fragen dieser Kategorie. Dort können
-Fragen aufgeklappt werden, um Antworten und Bibelstellen in Ruhe anzusehen.
+Eine Kategorie-Kachel („Fragen ansehen →“) öffnet eine eigene Seite mit allen Fragen dieser
+Kategorie. Dort können Fragen aufgeklappt werden, um Antworten und Bibelstellen in Ruhe
+anzusehen. Auf dieser Seite lassen sich Fragen auch einzeln ein- oder abwählen; eigene Fragen
+können hier nach einer Sicherheitsabfrage bearbeitet oder gelöscht werden.
 
 Die mit der App gelieferten Basisfragen können **nicht gelöscht oder verändert** werden; sie
 können nur einzeln oder als Kategorie abgewählt werden. Eigene Fragen und Kategorien werden
@@ -63,13 +66,15 @@ lokal mit AsyncStorage auf dem Gerät gespeichert. Es gibt kein Backend und kein
 Während einer laufenden Runde sind Import, Bearbeiten und Löschen gesperrt. Das verhindert, dass
 eine aktive Runde durch nachträglich geänderte Daten beeinflusst wird.
 
-### Automatische Fragenanzahl
+### Fragenanzahl pro Runde
 
 Für eine Runde werden nur Fragen der gewählten Fragensprache und aktiven Kategorien verwendet.
-Kategorien ohne Fragen in dieser Sprache werden nicht mitgezählt. Die App stellt **eine Frage pro
-verfügbarer ausgewählter Kategorie** und mischt die Fragen innerhalb der Kategorien. Beispielsweise
-ergeben zwei verfügbare Kategorien zwei Fragepunkte; wird nur „Altes Testament“ aktiviert, ein
-Fragepunkt.
+Kategorien ohne Fragen in dieser Sprache werden nicht mitgezählt. Die Startseite zeigt die
+Summe der verfügbaren Fragen an; die gewünschte Anzahl der Fragepunkte kann frei gewählt
+werden, darf aber diese verfügbare Fragenzahl nicht überschreiten. Die Fragen werden gleichmäßig
+auf die verfügbaren Kategorien verteilt und innerhalb der Kategorien gemischt. Beispielsweise
+können bei zwei verfügbaren Kategorien und 200 Fragen in „Altes Testament“ bis zu 200
+Fragepunkte gewählt werden.
 
 ### Manuelle Fragen
 
@@ -212,7 +217,7 @@ npm run android
 Vor jeder Runde können im Startbildschirm beziehungsweise im Menü alle Werte geändert werden:
 
 - Spielfeld-Radius: 50–5000 Meter, Standard 1200 Meter
-- Fragepunkte: automatisch eine pro verfügbarer ausgewählter Kategorie für die gewählte Sprache
+- Fragepunkte: 1 bis zur Anzahl der verfügbaren Fragen für Sprache und aktive Kategorien, Standard 5
 - Fragenradius: 10–200 Meter, Standard 30 Meter
 - Der Fragenradius muss mindestens 10 Meter kleiner als der Spielfeld-Radius sein.
 

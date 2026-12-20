@@ -21,6 +21,7 @@ import {
 } from '../lib/round';
 import {
   QuestionSelectionError,
+  filterQuestions,
   getRoundCategories,
   selectQuestionsForRound,
 } from '../lib/questionSelection';
@@ -143,7 +144,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
         categories: selectedCategories,
         language: questionLanguage,
       });
-      const roundSettings: RoundSettings = { ...settings, pointCount: roundCategories.length };
+      const roundSettings: RoundSettings = { ...settings };
+      const availableQuestionCount = filterQuestions(questions, {
+        categories: selectedCategories,
+        language: questionLanguage,
+      }).length;
 
       if (roundCategories.length === 0) {
         const message =
@@ -153,7 +158,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return false;
       }
 
-      const settingsError = getRoundSettingsError(roundSettings, questions.length);
+      const settingsError = getRoundSettingsError(roundSettings, availableQuestionCount);
       if (settingsError) {
         setState({ ...initialState, settings: roundSettings, error: settingsError });
         Alert.alert('Runde nicht gestartet', settingsError);

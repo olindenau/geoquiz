@@ -15,7 +15,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { StartStatusText } from '../components/StartStatusText';
 import type { Coordinate } from '../lib/haversine';
 import { MAP_TILE_CONFIG } from '../lib/mapView';
-import { filterQuestions, getRoundCategories } from '../lib/questionSelection';
+import { filterQuestions } from '../lib/questionSelection';
 import {
   DEFAULT_ROUND_SETTINGS,
   getRoundSettingsError,
@@ -62,15 +62,11 @@ export default function LocationPickerScreen() {
     categories: selectedCategories,
     language: questionLanguage,
   };
-  const categoryQuestionCount = getRoundCategories(questions, selectionOptions).length;
-  const settings = {
-    ...parseRoundSettings(
-      String(params.radius ?? DEFAULT_ROUND_SETTINGS.radiusMeters),
-      String(params.pointCount ?? DEFAULT_ROUND_SETTINGS.pointCount),
-      String(params.questionRadius ?? DEFAULT_ROUND_SETTINGS.questionRadiusMeters),
-    ),
-    pointCount: categoryQuestionCount,
-  };
+  const settings = parseRoundSettings(
+    String(params.radius ?? DEFAULT_ROUND_SETTINGS.radiusMeters),
+    String(params.pointCount ?? DEFAULT_ROUND_SETTINGS.pointCount),
+    String(params.questionRadius ?? DEFAULT_ROUND_SETTINGS.questionRadiusMeters),
+  );
   const availableQuestionCount = filterQuestions(questions, selectionOptions).length;
   const settingsError = getRoundSettingsError(settings, availableQuestionCount);
   const initialCoordinate = selected ?? currentLocation;
