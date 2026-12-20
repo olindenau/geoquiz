@@ -176,6 +176,24 @@ Time-outs. Startfehler erscheinen zusätzlich als Alarm und als sichtbarer Hinwe
 manuell gewählter Startpunkt kann auch starten, wenn aktuell kein GPS-Fix verfügbar ist;
 die Standortupdates werden während des Spiels weiterhin versucht.
 
+## Spaziergeh-Quiz
+
+Über den Button **Spaziergeh-Quiz** auf der Startseite markierst du eine Wegstrecke direkt auf der
+Karte: Tippe nacheinander auf die Karte, um Wegpunkte zu setzen (die Strecke wird als Linie
+angezeigt). Mit „Alle Wegpunkte gesetzt" öffnest du das Formular, in dem du die **Anzahl der
+Fragen** und den **Umkreis (Fragenradius)** angibst. Die Fragepunkte werden dann gleichmäßig
+entlang der Strecke platziert – die Strecke wird in gleich lange Abschnitte geteilt und pro
+Abschnitt wird die Frage in seiner Mitte gesetzt. Danach folgt wie bei der normalen Runde die
+Vorschaukarte zum Korrigieren per Drag & Drop.
+
+## Benachrichtigungen
+
+Über den Schalter **Benachrichtigung bei Fragepunkt** auf der Startseite und im Spielmenü kannst
+du lokale Benachrichtigungen ein- oder ausschalten. Beim Erreichen eines Fragepunkts erscheint
+dann eine Benachrichtigung. Die Einstellung wird lokal gespeichert. Für die zuverlässige
+Funktion in Expo Go ist ein **Development Build** nötig; ohne Berechtigung oder ohne
+Unterstützung zeigt die App einen Hinweis statt abzustürzen.
+
 ## Technik
 
 - Expo SDK 58 mit TypeScript und Expo Router
@@ -256,13 +274,16 @@ npx expo export --platform android
   oder EAS Build.
 - Native Einstellungen aus `app.json` werden in Expo Go nicht wie in einem eigenen Build
   angewendet. Vor der Standortanfrage zeigt die App zusätzlich eine eigene Erklärung an.
-- Kartenkacheln, Geoprüfung und Standortupdates brauchen eine aktive Internetverbindung.
-  Offline-Karten und offline erzeugte, geprüfte Runden sind nicht enthalten.
+- Kartenkacheln und Standortupdates brauchen eine aktive Internetverbindung für die Kartendarstellung.
+  Offline-Karten sind nicht enthalten. Die Punkte werden lokal erzeugt und benötigen kein Internet.
+- Lokale Benachrichtigungen bei Fragepunkten werden in Expo Go auf Android nicht zuverlässig
+  unterstützt; für dieses Feature ist ein Development Build vorgesehen.
 - OpenTopoMap und CyclOSM/OSM France sind Freiwilligenprojekte ohne Ausfallsicherheitsgarantie. Für
   höhere Zugriffszahlen sollte ein geeigneter Provider oder ein eigener Kachelserver geprüft
   werden.
 - GPS und Kompass können ungenau sein oder ausfallen. Die App zeigt Hinweise statt abzustürzen;
   ohne Kompass bleibt die einfache Positionsmarkierung sichtbar.
 - Es gibt bewusst kein Backend, keinen Highscore, keine Synchronisation und keine
-  Hintergrundverfolgung. OpenFreeMap/Satellitenbilder und eine vollständige geometrische
-  Wasser-/Grenzprüfung gehören zu späteren Ausbaustufen.
+  Hintergrundverfolgung. OpenFreeMap/Satellitenbilder gehören zu späteren Ausbaustufen. Eine
+  automatische Wasser-/Grenzprüfung ist bewusst nicht enthalten; die Korrektur erfolgt manuell
+  über die Vorschaukarte.

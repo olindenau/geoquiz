@@ -1,9 +1,11 @@
 import * as Location from 'expo-location';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -11,14 +13,23 @@ import { Alert } from 'react-native';
 
 import { TimeoutError, withTimeout } from '../lib/async';
 import type { Coordinate } from '../lib/haversine';
+import { haversine } from '../lib/haversine';
+import {
+  ensureNotificationPermission,
+  notificationsSupported,
+} from '../lib/notifications';
 import {
   DEFAULT_ROUND_SETTINGS,
+  MAX_ROUND_RADIUS_METERS,
+  MIN_ROUND_RADIUS_METERS,
+  QUESTION_RADIUS_BUFFER_METERS,
   createRoundPointsWithSettings,
   getNearestOpenPoint,
   getRoundSettingsError,
   type RoundPoint,
   type RoundSettings,
 } from '../lib/round';
+import { createWalkingRoundPoints } from '../lib/walk';
 import {
   QuestionSelectionError,
   filterQuestions,
@@ -63,6 +74,14 @@ type GameContextValue = GameState & {
   confirmReview: () => void;
   /** Bricht die Vorschau ab und beendet den Rundenstart. */
   cancelReview: () => void;
+  /** Startet ein Spaziergeh-Quiz entlang einer selbst markierten Wegstrecke. */
+  startWalkRound: (input: {
+    waypoints: Coordinate[];
+    pointCount: number;
+    questionRadiusMeters: number;
+  }) => Promise<boolean>;
+  notificationsEnabled: boolean;
+  setNotificationsEnabled: (enabled: boolean) => Promise<void>;
 };
 
 const initialState: GameState = {
@@ -142,6 +161,66 @@ function locationErrorMessage(error: unknown): string {
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GameState>(initialState);
   const { questions, selectedCategories, questionLanguage } = useQuestions();
+  const [notificationsEnabled, setNotificationsEnabledState] = useState(false);
+  const [notificationsLoaded, setNotificationsLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem('geoquiz-game-settings-v1')
+      .then((raw) => {
+        if (!active || !raw) {
+          return;
+        }
+        try {
+          const stored = JSON.parse(raw) as { notificationsEnabled?: boolean };
+          if (typeof stored.notificationsEnabled === 'boolean') {
+            setNotificationsEnabledState(stored.notificationsEnabled);
+          }
+        } catch {
+          // Beschädigter lokaler Speicher verhindert den App-Start nicht.
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) {
+          setNotificationsLoaded(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!notificationsLoaded) {
+      return;
+    }
+    void AsyncStorage.setItem(
+      'geoquiz-game-settings-v1',
+      JSON.stringify({ notificationsEnabled }),
+    ).catch(() => undefined);
+  }, [notificationsEnabled, notificationsLoaded]);
+
+  const setNotificationsEnabled = useCallback(async (enabled: boolean) => {
+    if (enabled) {
+      if (!notificationsSupported()) {
+        Alert.alert(
+          'Benachrichtigungen nicht verfügbar',
+          'Lokale Benachrichtigungen werden in dieser Expo-Go-Version nicht unterstützt. Bitte verwende einen Development Build.',
+        );
+        return;
+      }
+      const granted = await ensureNotificationPermission();
+      if (!granted) {
+        Alert.alert(
+          'Benachrichtigungen nicht erlaubt',
+          'Ohne Benachrichtigungsberechtigung kann die Erinnerung bei Fragepunkten nicht aktiviert werden.',
+        );
+        return;
+      }
+    }
+    setNotificationsEnabledState(enabled);
+  }, []);
 
   const startRound = useCallback(
     async (settings: RoundSettings, originOverride?: Coordinate): Promise<boolean> => {
@@ -390,6 +469,87 @@ export function GameProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const startWalkRound = useCallback(
+    async (input: {
+      waypoints: Coordinate[];
+      pointCount: number;
+      questionRadiusMeters: number;
+    }): Promise<boolean> => {
+      const { waypoints, pointCount, questionRadiusMeters } = input;
+      const origin = waypoints[0] ?? null;
+      if (!origin || waypoints.length < 2) {
+        Alert.alert('Strecke zu kurz', 'Bitte setze mindestens zwei Wegpunkte auf der Karte.');
+        return false;
+      }
+
+      const roundCategories = getRoundCategories(questions, {
+        categories: selectedCategories,
+        language: questionLanguage,
+      });
+      const maxDistance = Math.max(...waypoints.map((point) => haversine(origin, point)));
+      const roundSettings: RoundSettings = {
+        radiusMeters: Math.min(
+          MAX_ROUND_RADIUS_METERS,
+          Math.max(MIN_ROUND_RADIUS_METERS, maxDistance + questionRadiusMeters + QUESTION_RADIUS_BUFFER_METERS),
+        ),
+        pointCount,
+        questionRadiusMeters,
+      };
+      const availableQuestionCount = filterQuestions(questions, {
+        categories: selectedCategories,
+        language: questionLanguage,
+      }).length;
+
+      if (roundCategories.length === 0) {
+        Alert.alert(
+          'Runde nicht gestartet',
+          'Für die ausgewählte Fragensprache sind keine Kategorien mit Fragen aktiv.',
+        );
+        return false;
+      }
+      const settingsError = getRoundSettingsError(roundSettings, availableQuestionCount);
+      if (settingsError) {
+        Alert.alert('Runde nicht gestartet', settingsError);
+        return false;
+      }
+
+      let currentPosition = origin;
+      const granted = await requestLocationAccess();
+      if (granted) {
+        try {
+          const position = await withTimeout(
+            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+            LOCATION_TIMEOUT_MS,
+            'Der Standort konnte nicht rechtzeitig ermittelt werden.',
+          );
+          currentPosition = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          };
+        } catch {
+          // Der Startpunkt der Strecke bleibt als Ausgangspunkt erhalten.
+        }
+      }
+
+      const selectedQuestions = selectQuestionsForRound(questions, pointCount, {
+        categories: roundCategories,
+        language: questionLanguage,
+      });
+      const points = createWalkingRoundPoints(waypoints, roundSettings, selectedQuestions);
+
+      setState({
+        ...initialState,
+        phase: 'review',
+        origin,
+        currentLocation: currentPosition,
+        settings: roundSettings,
+        points,
+      });
+      return true;
+    },
+    [questions, selectedCategories, questionLanguage],
+  );
+
   const value = useMemo<GameContextValue>(
     () => ({
       ...state,
@@ -403,6 +563,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       movePoint,
       confirmReview,
       cancelReview,
+      startWalkRound,
+      notificationsEnabled,
+      setNotificationsEnabled,
     }),
     [
       state,
@@ -416,6 +579,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       movePoint,
       confirmReview,
       cancelReview,
+      startWalkRound,
+      notificationsEnabled,
+      setNotificationsEnabled,
     ],
   );
 

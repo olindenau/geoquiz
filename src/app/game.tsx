@@ -11,6 +11,7 @@ import { RoundSettingsModal } from '../components/RoundSettingsModal';
 import { ScoreHeader } from '../components/ScoreHeader';
 import { StartStatusText } from '../components/StartStatusText';
 import type { MapViewMode } from '../lib/mapView';
+import { sendQuestionReachedNotification } from '../lib/notifications';
 import { filterQuestions } from '../lib/questionSelection';
 import type { RoundSettings } from '../lib/round';
 import { useGame } from '../state/GameContext';
@@ -40,6 +41,8 @@ export default function GameScreen() {
     closeQuestion,
     reportLocationError,
     clearError,
+    notificationsEnabled,
+    setNotificationsEnabled,
   } = useGame();
   const { questions, selectedCategories, questionLanguage } = useQuestions();
 
@@ -61,6 +64,12 @@ export default function GameScreen() {
       router.replace('/summary');
     }
   }, [phase, router]);
+
+  useEffect(() => {
+    if (activePointId && notificationsEnabled) {
+      void sendQuestionReachedNotification();
+    }
+  }, [activePointId, notificationsEnabled]);
 
   useEffect(() => {
     if (phase !== 'playing' || points.length === 0) {
@@ -271,6 +280,8 @@ export default function GameScreen() {
             setSettingsVisible(false);
             router.push('/questions');
           }}
+          notificationsEnabled={notificationsEnabled}
+          onNotificationsChange={(value) => void setNotificationsEnabled(value)}
         />
       )}
     </SafeAreaView>

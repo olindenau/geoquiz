@@ -1,0 +1,308 @@
+import { router } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { PrimaryButton } from '../components/PrimaryButton';
+import type { Coordinate } from '../lib/haversine';
+import { MAP_TILE_CONFIG } from '../lib/mapView';
+import {
+  DEFAULT_ROUND_SETTINGS,
+  getRoundSettingsError,
+} from '../lib/round';
+import { useGame } from '../state/GameContext';
+import { useQuestions } from '../state/QuestionContext';
+import { filterQuestions } from '../lib/questionSelection';
+import { colors } from '../theme';
+
+const DEFAULT_REGION = {
+  latitude: 51.1657,
+  longitude: 10.4515,
+  latitudeDelta: 5,
+  longitudeDelta: 5,
+};
+
+export default function WalkScreen() {
+  const { startWalkRound, isStarting } = useGame();
+  const { questions, selectedCategories, questionLanguage, isLoaded } = useQuestions();
+  const [step, setStep] = useState<'map' | 'settings'>('map');
+  const [waypoints, setWaypoints] = useState<Coordinate[]>([]);
+  const [pointCountInput, setPointCountInput] = useState(
+    String(DEFAULT_ROUND_SETTINGS.pointCount),
+  );
+  const [questionRadiusInput, setQuestionRadiusInput] = useState(
+    String(DEFAULT_ROUND_SETTINGS.questionRadiusMeters),
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  const tile = MAP_TILE_CONFIG.topographic;
+  const first = waypoints[0];
+
+  const addWaypoint = (coordinate: Coordinate) => {
+    setError(null);
+    setWaypoints((previous) => [...previous, coordinate]);
+  };
+
+  const undoWaypoint = () => {
+    setError(null);
+    setWaypoints((previous) => previous.slice(0, -1));
+  };
+
+  const prepareRound = async () => {
+    setError(null);
+    const pointCount = Number(pointCountInput);
+    const questionRadiusMeters = Number(questionRadiusInput.replace(',', '.'));
+    const availableQuestionCount = filterQuestions(questions, {
+      categories: selectedCategories,
+      language: questionLanguage,
+    }).length;
+    // Der Spielfeld-Radius wird nur für die Kartenanzeige benötigt und aus der
+    // Strecke abgeleitet; die Validierung prüft ihn mit.
+    const radiusMeters = Math.max(50, questionRadiusMeters * 2 + 100);
+    const settingsError = getRoundSettingsError(
+      { radiusMeters, pointCount, questionRadiusMeters },
+      availableQuestionCount,
+    );
+    if (settingsError) {
+      setError(settingsError);
+      return;
+    }
+    const started = await startWalkRound({
+      waypoints,
+      pointCount,
+      questionRadiusMeters,
+    });
+    if (started) {
+      router.replace('/review');
+    }
+  };
+
+  if (step === 'settings') {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
+          <Text style={styles.title}>Spaziergeh-Quiz</Text>
+          <Text style={styles.description}>
+            {waypoints.length} Wegpunkte gesetzt. Wie viele Fragen sollen entlang der Strecke
+            platziert werden?
+          </Text>
+          <Text style={styles.label}>Anzahl der Fragen (1–verfügbar)</Text>
+          <TextInput
+            accessibilityLabel="Anzahl der Fragen"
+            keyboardType="number-pad"
+            style={styles.input}
+            value={pointCountInput}
+            onChangeText={(value) => {
+              setPointCountInput(value);
+              setError(null);
+            }}
+          />
+          <Text style={styles.label}>Umkreis / Fragenradius (10–200 m)</Text>
+          <TextInput
+            accessibilityLabel="Umkreis in Metern"
+            keyboardType="number-pad"
+            style={styles.input}
+            value={questionRadiusInput}
+            onChangeText={(value) => {
+              setQuestionRadiusInput(value);
+              setError(null);
+            }}
+          />
+          <Text style={styles.hint}>
+            Die Fragepunkte werden gleichmäßig entlang der Wegstrecke platziert. Die Frage öffnet
+            sich, sobald du dich dem Umkreis von einem Punkt näherst.
+          </Text>
+          {error && <Text style={styles.error}>{error}</Text>}
+          <PrimaryButton
+            label={isStarting ? 'Runde wird vorbereitet …' : 'Punkte setzen und überprüfen'}
+            onPress={() => void prepareRound()}
+            disabled={isStarting || !isLoaded}
+          />
+          <PrimaryButton
+            label="Zurück zur Strecke"
+            variant="secondary"
+            onPress={() => setStep('map')}
+            disabled={isStarting}
+          />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <PrimaryButton label="Abbrechen" variant="secondary" onPress={() => router.back()} />
+        <Text style={styles.title}>Spaziergeh-Quiz</Text>
+      </View>
+      <Text style={styles.description}>
+        Tippe auf die Karte, um Wegpunkte für deine Strecke zu setzen ({waypoints.length}{' '}
+        gesetzt).
+      </Text>
+      {error && <Text style={styles.error}>{error}</Text>}
+      <View style={styles.mapContainer}>
+        <MapView
+          style={StyleSheet.absoluteFill}
+          initialRegion={first ? { ...first, latitudeDelta: 0.05, longitudeDelta: 0.05 } : DEFAULT_REGION}
+          mapType={Platform.OS === 'android' ? 'none' : 'standard'}
+          showsUserLocation={false}
+          showsMyLocationButton={false}
+          toolbarEnabled={false}
+          onPress={(event) => addWaypoint(event.nativeEvent.coordinate)}
+        >
+          <UrlTile urlTemplate={tile.url} maximumNativeZ={17} maximumZ={20} zIndex={0} />
+          {waypoints.length > 1 && (
+            <Polyline coordinates={waypoints} strokeColor={colors.primary} strokeWidth={4} zIndex={1} />
+          )}
+          {waypoints.map((waypoint, index) => (
+            <Marker
+              key={`waypoint-${index}`}
+              coordinate={waypoint}
+              title={`Wegpunkt ${index + 1}`}
+              anchor={{ x: 0.5, y: 0.5 }}
+              zIndex={2}
+            >
+              <View style={styles.waypointMarker}>
+                <Text style={styles.waypointText}>{index + 1}</Text>
+              </View>
+            </Marker>
+          ))}
+        </MapView>
+        <View style={styles.attribution} pointerEvents="none">
+          {tile.attribution.map((line) => (
+            <Text key={line} style={styles.attributionText}>{line}</Text>
+          ))}
+        </View>
+      </View>
+      <View style={styles.actions}>
+        <PrimaryButton
+          label="Wegpunkt rückgängig"
+          variant="secondary"
+          onPress={undoWaypoint}
+          disabled={waypoints.length === 0}
+        />
+        <PrimaryButton
+          label="Alle Wegpunkte gesetzt"
+          onPress={() => {
+            if (waypoints.length < 2) {
+              setError('Bitte setze mindestens zwei Wegpunkte.');
+              return;
+            }
+            setError(null);
+            setStep('settings');
+          }}
+          disabled={waypoints.length < 2}
+        />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.background,
+    padding: 16,
+    gap: 12,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  title: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 27,
+    fontWeight: '900',
+    textAlign: 'center',
+  },
+  description: {
+    color: colors.text,
+    fontSize: 17,
+    lineHeight: 24,
+    textAlign: 'center',
+  },
+  mapContainer: {
+    flex: 1,
+    minHeight: 280,
+    overflow: 'hidden',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  waypointMarker: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryDark,
+    borderWidth: 3,
+    borderColor: colors.white,
+  },
+  waypointText: {
+    color: colors.white,
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  attribution: {
+    position: 'absolute',
+    right: 6,
+    bottom: 6,
+    left: 6,
+    alignItems: 'flex-end',
+  },
+  attributionText: {
+    color: colors.text,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 12,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+  },
+  actions: {
+    gap: 10,
+  },
+  formContent: {
+    gap: 14,
+    paddingBottom: 40,
+  },
+  label: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 6,
+  },
+  input: {
+    minHeight: 52,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  hint: {
+    color: colors.muted,
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  error: {
+    color: colors.danger,
+    backgroundColor: colors.dangerBackground,
+    padding: 10,
+    borderRadius: 8,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+});

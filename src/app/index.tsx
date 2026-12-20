@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -17,7 +17,8 @@ import { useQuestions } from '../state/QuestionContext';
 import { colors } from '../theme';
 
 export default function StartScreen() {
-  const { startRound, isStarting, error, clearError } = useGame();
+  const { startRound, isStarting, error, clearError, notificationsEnabled, setNotificationsEnabled } =
+    useGame();
   const {
     questions,
     selectedCategories,
@@ -118,6 +119,14 @@ export default function StartScreen() {
           Fragensprache: {questionLanguage} · {categoryQuestionCount} Kategorien für diese Sprache ·{' '}
           {availableQuestionCount} Fragen verfügbar
         </Text>
+        <View style={styles.notificationRow}>
+          <Text style={styles.notificationLabel}>Benachrichtigung bei Fragepunkt</Text>
+          <Switch
+            accessibilityLabel="Benachrichtigung bei Fragepunkt aktivieren"
+            value={notificationsEnabled}
+            onValueChange={(value) => void setNotificationsEnabled(value)}
+          />
+        </View>
         <PrimaryButton
           label={isStarting ? 'Runde wird vorbereitet …' : 'Runde starten'}
           onPress={handleStart}
@@ -127,6 +136,12 @@ export default function StartScreen() {
           label="Startpunkt auf Karte wählen"
           variant="secondary"
           onPress={openLocationPicker}
+          disabled={isStarting || !isLoaded}
+        />
+        <PrimaryButton
+          label="Spaziergeh-Quiz"
+          variant="secondary"
+          onPress={() => router.push('/walk')}
           disabled={isStarting || !isLoaded}
         />
         <PrimaryButton
@@ -168,6 +183,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     textAlign: 'center',
+  },
+  notificationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 4,
+  },
+  notificationLabel: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '700',
+    flex: 1,
   },
   error: {
     color: colors.danger,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import type { MapViewMode } from '../lib/mapView';
 import {
@@ -22,6 +22,8 @@ type RoundSettingsModalProps = {
   onApply: (settings: RoundSettings) => Promise<void>;
   onEndRound: () => void;
   onOpenQuestions: () => void;
+  notificationsEnabled: boolean;
+  onNotificationsChange: (enabled: boolean) => void;
 };
 
 export function RoundSettingsModal({
@@ -34,6 +36,8 @@ export function RoundSettingsModal({
   onApply,
   onEndRound,
   onOpenQuestions,
+  notificationsEnabled,
+  onNotificationsChange,
 }: RoundSettingsModalProps) {
   const [radiusInput, setRadiusInput] = useState(String(settings.radiusMeters));
   const [pointCountInput, setPointCountInput] = useState(String(settings.pointCount));
@@ -90,6 +94,14 @@ export function RoundSettingsModal({
             <Text style={styles.description}>
               Die Kartenansicht wechselt sofort, ohne die laufende Runde neu zu starten.
             </Text>
+            <View style={styles.notificationRow}>
+              <Text style={styles.notificationLabel}>Benachrichtigung bei Fragepunkt</Text>
+              <Switch
+                accessibilityLabel="Benachrichtigung bei Fragepunkt aktivieren"
+                value={notificationsEnabled}
+                onValueChange={onNotificationsChange}
+              />
+            </View>
             <Text style={styles.sectionTitle}>Neue Runde</Text>
             <Text style={styles.description}>
               Beim Übernehmen werden die Werte geändert und eine neue Runde um deinen aktuellen
@@ -171,6 +183,18 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 17,
     lineHeight: 24,
+  },
+  notificationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  notificationLabel: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '700',
+    flex: 1,
   },
   error: {
     color: colors.danger,
