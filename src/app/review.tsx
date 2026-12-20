@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, UrlTile } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,12 +11,6 @@ import { colors } from '../theme';
 
 export default function ReviewScreen() {
   const { phase, points, settings, origin, movePoint, confirmReview, cancelReview } = useGame();
-
-  useEffect(() => {
-    if (phase !== 'review') {
-      router.back();
-    }
-  }, [phase]);
 
   if (phase !== 'review' || !origin) {
     return <SafeAreaView style={styles.safeArea} />;
@@ -94,8 +88,8 @@ export default function ReviewScreen() {
         </View>
       </View>
       <Text style={styles.hint}>
-        Die Verschiebung wird direkt übernommen, ohne erneute Online-Prüfung. Prüfe die Punkte daher
-        besonders auf Wasserflächen.
+        Prüfe die Punkte besonders auf Wasserflächen und verschiebe sie bei Bedarf an Land. Die
+        Verschiebung wird direkt übernommen.
       </Text>
       <View style={styles.actions}>
         <PrimaryButton label="Runde starten" onPress={start} />

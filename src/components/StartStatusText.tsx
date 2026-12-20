@@ -17,9 +17,7 @@ export function StartStatusText() {
         ? 'Aktueller Standort wird gesucht …'
         : startStep === 'questions'
           ? 'Fragen werden ausgewählt …'
-          : startStep === 'geocheck'
-            ? 'Fragepunkte werden auf Wasser und Landesgrenzen geprüft …'
-            : 'Runde wird vorbereitet …';
+          : 'Runde wird vorbereitet …';
 
   return (
     <Text accessibilityLiveRegion="polite" style={styles.text}>

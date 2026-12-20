@@ -155,38 +155,26 @@ daher werden die genannten Alternativquellen verwendet. Alle Karten benötigen I
 OpenFreeMap/MapLibre ist für einen späteren Preview-Build mit Development Build vorgesehen und
 ist nicht Bestandteil dieser Expo-Go-Version.
 
-## Geoprüfung der Fragepunkte
+## Punkte setzen und Vorschau
 
-Vor dem Start werden die Kandidaten über die öffentliche Nominatim-Schnittstelle von
-OpenStreetMap geprüft. Zuerst wird das normale Reverse-Geocoding-Ergebnis ausgewertet; bei
-Verwaltungsgrenzen wird zusätzlich der Nominatim-`natural`-Layer herangezogen, um Seen und
-andere Wasserflächen zu erkennen. Eine Straßenposition wird nicht allein deshalb abgelehnt,
-weil Nominatim einen nahe gelegenen Bach findet. Das Länderkürzel wird mit dem Startland
-verglichen. Anfragen werden sequenziell mit einer Pause von etwa einer Sekunde aufgerufen,
-um das Nutzungslimit einzuhalten. Bei kleinen Radien werden Punkte näher am Startpunkt und mit
-angepassten Abständen platziert. Wird ein Punkt als Wasser oder außerhalb des Startlands
-abgelehnt, bleibt jeder bereits gültige Punkt unverändert. Nur der abgelehnte Punkt wird bis zu
-fünf Mal neu erzeugt; dabei werden die akzeptierten und übrigen Punkte für den Mindestabstand
-berücksichtigt. **Liegt ein Punkt im Wasser, pausiert der Rundenstart und du platzierst den
-Punkt selbst auf der Karte** („Wasserpunkt platzieren“); die gewählte Position wird erneut
-geprüft. Nach dem Setzen aller Punkte öffnet sich eine **Vorschaukarte** („Punkte überprüfen“),
-in der du jeden Punkt per Drag & Drop verschieben kannst – die neue Position wird direkt
-übernommen, ohne erneute Online-Prüfung. Erst mit „Runde starten“ beginnt das Spiel.
-Der Rundenstart zeigt den aktuellen Schritt an; hängende Standortanfragen und einzelne
-Online-Anfragen haben eigene Time-outs (es gibt keine starre Gesamtfrist für die Geoprüfung,
-damit auch große Runden nicht vorzeitig abgebrochen werden). Startfehler erscheinen zusätzlich
-als Alarm und als sichtbarer Hinweis. Ein manuell gewählter Startpunkt kann auch starten, wenn
-aktuell kein GPS-Fix verfügbar ist; die Standortupdates werden während des Spiels weiterhin
-versucht.
+Nach Startpunkt und Fragenauswahl werden die Fragepunkte direkt zufällig innerhalb des
+Spielfelds erzeugt (mit Mindestabständen; bei kleinen Radien werden die Abstände angepasst).
+Es findet **keine Online-Geoprüfung** mehr statt – der Start funktioniert daher auch ohne
+Internet für die Punktbildung und ohne Time-out-Probleme bei großen Runden.
 
-**Wichtige Einschränkung:** Nominatim ist eine Best-Effort-Suche, keine vollständige geometrische
-Wasser- oder Grenzprüfung. Sehr kleine Wasserflächen oder ungewohnte OSM-Tagging können
-übersehen werden; auch nahe gelegene Wasserfeatures können zu einer Ablehnung führen. Bei einem
-Netz- oder Dienstfehler wird die Runde nicht einfach ungeprüft
-gestartet; stattdessen erscheint eine Fehlermeldung und der Start kann später erneut versucht
-werden. Auch nach erfolgreicher Prüfung können privater Grund, nicht begehbare Wege oder ein
-Weg über eine Landesgrenze bleiben. Eine Wegführung und Erreichbarkeitsprüfung ist nicht Teil
-des MVP.
+Anschließend öffnet sich eine **Vorschaukarte** („Punkte überprüfen“), in der du jeden Punkt
+per Drag & Drop verschieben kannst. So lassen sich Punkte im Wasser oder an ungünstigen
+Positionen an Land verschieben. Die Verschiebung wird direkt übernommen. Erst mit
+„Runde starten“ beginnt das Spiel; „Abbrechen“ beendet den Start.
+
+**Wichtige Einschränkung:** Da keine geometrische Prüfung mehr stattfindet, liegt ein Punkt
+auch im Wasser, auf privatem Grund oder außerhalb des Startlands. Die Vorschau ist daher der
+zentrale Korrekturschritt. Eine Wegführung und Erreichbarkeitsprüfung ist nicht Teil des MVP.
+
+Der Rundenstart zeigt den aktuellen Schritt an; hängende Standortanfragen haben eigene
+Time-outs. Startfehler erscheinen zusätzlich als Alarm und als sichtbarer Hinweis. Ein
+manuell gewählter Startpunkt kann auch starten, wenn aktuell kein GPS-Fix verfügbar ist;
+die Standortupdates werden während des Spiels weiterhin versucht.
 
 ## Technik
 
