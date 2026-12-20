@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppErrorBoundary, GlobalErrorOverlay } from '../components/AppErrorBoundary';
 import { GameProvider } from '../state/GameContext';
 import { QuestionProvider } from '../state/QuestionContext';
 import { colors } from '../theme';
@@ -12,13 +13,17 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QuestionProvider>
         <GameProvider>
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.background },
-            }}
-          />
+          <AppErrorBoundary>
+            <GlobalErrorOverlay>
+              <StatusBar style="dark" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.background },
+                }}
+              />
+            </GlobalErrorOverlay>
+          </AppErrorBoundary>
         </GameProvider>
       </QuestionProvider>
     </SafeAreaProvider>
