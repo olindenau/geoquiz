@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { QuizQuestion } from '../src/data/questions';
-import { createGeoValidatedRoundPoints, isWaterNominatimResult } from '../src/lib/geoValidation';
+import { createGeoValidatedRoundPoints, GeoValidationError, isWaterNominatimResult } from '../src/lib/geoValidation';
 import { haversine, type Coordinate } from '../src/lib/haversine';
 import { DEFAULT_ROUND_SETTINGS } from '../src/lib/round';
 
@@ -180,4 +180,111 @@ test('nahe gelegener Bach führt bei Straßenposition nicht zur Ablehnung', asyn
 
   assert.equal(points.length, 1);
   assert.equal(naturalRequest, 0);
+});
+
+test('wird ein Wasserpunkt manuell platziert, wird die Ersatzkoordinate geprüft', async () => {
+  const origin: Coordinate = { latitude: 52.52, longitude: 13.405 };
+  const manual: Coordinate = { latitude: 52.521, longitude: 13.406 };
+  const waterRequests: number[] = [];
+  const fetcher = async (input: string): Promise<Response> => {
+    const url = new URL(input);
+    if (url.searchParams.get('zoom') === '3') {
+      return jsonResponse({ address: { country_code: 'de' } });
+    }
+    const lat = Number(url.searchParams.get('lat'));
+    const lon = Number(url.searchParams.get('lon'));
+    if (lat === manual.latitude && lon === manual.longitude) {
+      return jsonResponse({
+        category: 'highway',
+        type: 'secondary',
+        display_name: 'Testweg',
+        address: { country_code: 'de' },
+      });
+    }
+    return jsonResponse({
+      category: 'natural',
+      type: 'water',
+      address: { country_code: 'de' },
+    });
+  };
+
+  const points = await createGeoValidatedRoundPoints(
+    origin,
+    { ...DEFAULT_ROUND_SETTINGS, pointCount: 1 },
+    [question('water')],
+    Math.random,
+    fetcher,
+    0,
+    async (request) => {
+      waterRequests.push(request.pointIndex);
+      return manual;
+    },
+  );
+
+  assert.equal(points.length, 1);
+  assert.deepEqual(points[0].coordinate, manual);
+  assert.deepEqual(waterRequests, [0]);
+});
+
+test('liegt die manuelle Koordinate wieder im Wasser, wird erneut nachgefragt', async () => {
+  const origin: Coordinate = { latitude: 52.52, longitude: 13.405 };
+  const firstManual: Coordinate = { latitude: 52.521, longitude: 13.406 };
+  const secondManual: Coordinate = { latitude: 52.522, longitude: 13.407 };
+  let handlerCalls = 0;
+  const fetcher = async (input: string): Promise<Response> => {
+    const url = new URL(input);
+    if (url.searchParams.get('zoom') === '3') {
+      return jsonResponse({ address: { country_code: 'de' } });
+    }
+    const lat = Number(url.searchParams.get('lat'));
+    const lon = Number(url.searchParams.get('lon'));
+    if (lat === secondManual.latitude && lon === secondManual.longitude) {
+      return jsonResponse({
+        category: 'highway',
+        type: 'secondary',
+        display_name: 'Testweg',
+        address: { country_code: 'de' },
+      });
+    }
+    return jsonResponse({
+      category: 'natural',
+      type: 'water',
+      address: { country_code: 'de' },
+    });
+  };
+
+  const points = await createGeoValidatedRoundPoints(
+    origin,
+    { ...DEFAULT_ROUND_SETTINGS, pointCount: 1 },
+    [question('water')],
+    Math.random,
+    fetcher,
+    0,
+    async () => {
+      handlerCalls += 1;
+      return handlerCalls === 1 ? firstManual : secondManual;
+    },
+  );
+
+  assert.equal(handlerCalls, 2);
+  assert.equal(points.length, 1);
+  assert.deepEqual(points[0].coordinate, secondManual);
+});
+
+test('meldet HTTP 429 als vorübergehende Ablehnung des Geodienstes', async () => {
+  const origin: Coordinate = { latitude: 52.52, longitude: 13.405 };
+  const fetcher = async (): Promise<Response> => new Response('rate limited', { status: 429 });
+
+  await assert.rejects(
+    createGeoValidatedRoundPoints(
+      origin,
+      { ...DEFAULT_ROUND_SETTINGS, pointCount: 1 },
+      [question('limited')],
+      Math.random,
+      fetcher,
+      0,
+    ),
+    (error: unknown) =>
+      error instanceof GeoValidationError && error.message.includes('vorübergehend abgelehnt'),
+  );
 });

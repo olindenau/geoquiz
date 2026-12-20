@@ -167,10 +167,14 @@ um das Nutzungslimit einzuhalten. Bei kleinen Radien werden Punkte näher am Sta
 angepassten Abständen platziert. Wird ein Punkt als Wasser oder außerhalb des Startlands
 abgelehnt, bleibt jeder bereits gültige Punkt unverändert. Nur der abgelehnte Punkt wird bis zu
 fünf Mal neu erzeugt; dabei werden die akzeptierten und übrigen Punkte für den Mindestabstand
-berücksichtigt. Der Rundenstart zeigt den aktuellen Schritt an und begrenzt hängende
-Standort- und Online-Prüfungen mit Time-outs. Startfehler erscheinen zusätzlich als Alarm und
-als sichtbarer Hinweis. Ein manuell gewählter Startpunkt kann auch starten, wenn aktuell kein
-GPS-Fix verfügbar ist; die Standortupdates werden während des Spiels weiterhin versucht.
+berücksichtigt. **Liegt ein Punkt im Wasser, pausiert der Rundenstart und du platzierst den
+Punkt selbst auf der Karte** („Wasserpunkt platzieren“); die gewählte Position wird erneut
+geprüft. Der Rundenstart zeigt den aktuellen Schritt an; hängende Standortanfragen und einzelne
+Online-Anfragen haben eigene Time-outs (es gibt keine starre Gesamtfrist für die Geoprüfung,
+damit auch große Runden nicht vorzeitig abgebrochen werden). Startfehler erscheinen zusätzlich
+als Alarm und als sichtbarer Hinweis. Ein manuell gewählter Startpunkt kann auch starten, wenn
+aktuell kein GPS-Fix verfügbar ist; die Standortupdates werden während des Spiels weiterhin
+versucht.
 
 **Wichtige Einschränkung:** Nominatim ist eine Best-Effort-Suche, keine vollständige geometrische
 Wasser- oder Grenzprüfung. Sehr kleine Wasserflächen oder ungewohnte OSM-Tagging können

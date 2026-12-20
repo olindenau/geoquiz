@@ -5,13 +5,18 @@ import React, {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { Alert } from 'react-native';
 
 import { TimeoutError, withTimeout } from '../lib/async';
 import type { Coordinate } from '../lib/haversine';
-import { GeoValidationError, createGeoValidatedRoundPoints } from '../lib/geoValidation';
+import {
+  GeoValidationError,
+  createGeoValidatedRoundPoints,
+  type WaterPointRequest,
+} from '../lib/geoValidation';
 import {
   DEFAULT_ROUND_SETTINGS,
   getNearestOpenPoint,
@@ -33,7 +38,13 @@ export type StartStep = 'permission' | 'location' | 'questions' | 'geocheck';
 
 const PERMISSION_TIMEOUT_MS = 60_000;
 const LOCATION_TIMEOUT_MS = 15_000;
-const GEOCHECK_TIMEOUT_MS = 60_000;
+
+/** Ein Wasserpunkt wartet auf eine manuelle Platzierung durch den Spieler. */
+export type WaterPlacementRequest = WaterPointRequest & {
+  requestId: number;
+  origin: Coordinate;
+  radiusMeters: number;
+};
 
 type GameState = {
   phase: GamePhase;
@@ -48,6 +59,7 @@ type GameState = {
   isStarting: boolean;
   endReason: RoundEndReason;
   startStep: StartStep | null;
+  waterRequest: WaterPlacementRequest | null;
 };
 
 type GameContextValue = GameState & {
@@ -58,6 +70,10 @@ type GameContextValue = GameState & {
   closeQuestion: () => void;
   reportLocationError: (message: string) => void;
   clearError: () => void;
+  /** Manuell platzierten Ersatz für einen Wasserpunkt übermitteln. */
+  submitWaterPoint: (coordinate: Coordinate) => void;
+  /** Manuelle Platzierung abbrechen; der Rundenstart wird mit einer Meldung beendet. */
+  cancelWaterPlacement: () => void;
 };
 
 const initialState: GameState = {
@@ -73,6 +89,7 @@ const initialState: GameState = {
   isStarting: false,
   endReason: null,
   startStep: null,
+  waterRequest: null,
 };
 
 const GameContext = createContext<GameContextValue | undefined>(undefined);
@@ -137,6 +154,11 @@ function locationErrorMessage(error: unknown): string {
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GameState>(initialState);
   const { questions, selectedCategories, questionLanguage } = useQuestions();
+  const waterResolverRef = useRef<{
+    resolve: (coordinate: Coordinate) => void;
+    reject: (error: Error) => void;
+  } | null>(null);
+  const waterRequestIdRef = useRef(0);
 
   const startRound = useCallback(
     async (settings: RoundSettings, originOverride?: Coordinate): Promise<boolean> => {
@@ -225,10 +247,30 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
         currentStep = 'geocheck';
         setState((previous) => ({ ...previous, startStep: currentStep }));
-        const points = await withTimeout(
-          createGeoValidatedRoundPoints(origin, roundSettings, selectedQuestions),
-          GEOCHECK_TIMEOUT_MS,
-          'Die Online-Geoprüfung der Fragepunkte hat zu lange gedauert. Prüfe die Internetverbindung und versuche es erneut.',
+        // Keine starre Gesamtfrist: Jede Nominatim-Anfrage hat selbst ein
+        // Timeout, und bei einem Wasserpunkt pausiert die Prüfung auf die
+        // manuelle Platzierung durch den Spieler.
+        const points = await createGeoValidatedRoundPoints(
+          origin,
+          roundSettings,
+          selectedQuestions,
+          Math.random,
+          fetch,
+          undefined,
+          (request) =>
+            new Promise<Coordinate>((resolve, reject) => {
+              waterRequestIdRef.current += 1;
+              waterResolverRef.current = { resolve, reject };
+              setState((previous) => ({
+                ...previous,
+                waterRequest: {
+                  ...request,
+                  requestId: waterRequestIdRef.current,
+                  origin,
+                  radiusMeters: roundSettings.radiusMeters,
+                },
+              }));
+            }),
         );
 
         setState({
@@ -244,9 +286,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
           isStarting: false,
           endReason: null,
           startStep: null,
+          waterRequest: null,
         });
         return true;
       } catch (error) {
+        waterResolverRef.current = null;
         const message =
           error instanceof QuestionSelectionError ||
           error instanceof GeoValidationError ||
@@ -262,6 +306,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           phase: 'idle',
           isStarting: false,
           startStep: null,
+          waterRequest: null,
           error: message,
         }));
         Alert.alert('Runde nicht gestartet', message);
@@ -368,6 +413,24 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setState((previous) => ({ ...previous, error: null }));
   }, []);
 
+  const submitWaterPoint = useCallback((coordinate: Coordinate) => {
+    const resolver = waterResolverRef.current;
+    waterResolverRef.current = null;
+    setState((previous) => ({ ...previous, waterRequest: null }));
+    resolver?.resolve(coordinate);
+  }, []);
+
+  const cancelWaterPlacement = useCallback(() => {
+    const resolver = waterResolverRef.current;
+    waterResolverRef.current = null;
+    setState((previous) => ({ ...previous, waterRequest: null }));
+    resolver?.reject(
+      new GeoValidationError(
+        'Die manuelle Platzierung des Wasserpunkts wurde abgebrochen. Der Rundenstart wurde beendet.',
+      ),
+    );
+  }, []);
+
   const value = useMemo<GameContextValue>(
     () => ({
       ...state,
@@ -378,6 +441,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       closeQuestion,
       reportLocationError,
       clearError,
+      submitWaterPoint,
+      cancelWaterPlacement,
     }),
     [
       state,
@@ -388,6 +453,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       closeQuestion,
       reportLocationError,
       clearError,
+      submitWaterPoint,
+      cancelWaterPlacement,
     ],
   );
 

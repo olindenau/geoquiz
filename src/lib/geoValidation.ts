@@ -20,6 +20,20 @@ export class GeoValidationError extends Error {
   }
 }
 
+/** Ein Punkt lag im Wasser; die Platzierung kann manuell übernommen werden. */
+export type WaterPointRequest = {
+  pointIndex: number;
+  question: QuizQuestion;
+  candidate: Coordinate;
+  validatedPoints: RoundPoint[];
+};
+
+/**
+ * Wird aufgerufen, wenn ein Kandidatenpunkt im Wasser liegt. Der Rückgabewert
+ * ist die manuell gewählte Ersatzkoordinate, die erneut geprüft wird.
+ */
+export type WaterPointHandler = (request: WaterPointRequest) => Promise<Coordinate>;
+
 type NominatimResult = {
   category?: string;
   type?: string;
@@ -89,11 +103,19 @@ async function fetchNominatim(
       },
       signal: controller.signal,
     });
+    if (response.status === 429 || response.status === 403) {
+      throw new GeoValidationError(
+        `Der Geodienst hat die Anfrage vorübergehend abgelehnt (HTTP ${response.status}). Bitte warte einen Moment und versuche es erneut.`,
+      );
+    }
     if (!response.ok) {
       throw new Error(`Nominatim HTTP ${response.status}`);
     }
     return (await response.json()) as NominatimResult;
-  } catch {
+  } catch (error) {
+    if (error instanceof GeoValidationError) {
+      throw error;
+    }
     throw new GeoValidationError(
       'Die Online-Geoprüfung ist nicht erreichbar. Prüfe die Internetverbindung und versuche den Rundenstart erneut.',
     );
@@ -160,6 +182,10 @@ async function checkPoint(
  * Gültig geprüfte Punkte bleiben unverändert. Ein abgelehnter Punkt wird einzeln
  * neu erzeugt; akzeptierte Punkte und der abgelehnte Kandidat dienen dabei als
  * Abstandreferenz. So bleibt auch bei kleinen Radien genug Platz für Ersatzpunkte.
+ *
+ * Liegt ein Kandidat im Wasser und wird `onWaterPoint` übergeben, pausiert die
+ * Prüfung und der Handler darf eine manuelle Ersatzkoordinate liefern. Diese wird
+ * erneut geprüft; liegt sie wieder im Wasser, wird der Handler erneut aufgerufen.
  */
 export async function createGeoValidatedRoundPoints(
   origin: Coordinate,
@@ -168,6 +194,7 @@ export async function createGeoValidatedRoundPoints(
   random: () => number = Math.random,
   fetcher: FetchLike = fetch,
   requestDelayMs: number = REQUEST_DELAY_MS,
+  onWaterPoint?: WaterPointHandler,
 ): Promise<RoundPoint[]> {
   const settingsError = getRoundSettingsError(settings, questionSet.length);
   if (settingsError) {
@@ -189,8 +216,9 @@ export async function createGeoValidatedRoundPoints(
     );
     let lastRejection = '';
     let accepted = false;
+    let attempts = 0;
 
-    for (let attempt = 0; attempt < MAX_POINT_ATTEMPTS; attempt += 1) {
+    while (!accepted) {
       if (requestDelayMs > 0) {
         await wait(requestDelayMs);
       }
@@ -206,24 +234,36 @@ export async function createGeoValidatedRoundPoints(
         break;
       }
 
+      if (decision === 'water' && onWaterPoint) {
+        const manual = await onWaterPoint({
+          pointIndex,
+          question: candidate.question,
+          candidate: candidate.coordinate,
+          validatedPoints: [...validatedPoints],
+        });
+        candidate = { ...candidate, coordinate: manual };
+        continue;
+      }
+
       lastRejection =
         decision === 'water'
           ? 'Ein Fragepunkt lag in Wasser.'
           : 'Ein Fragepunkt lag außerhalb des Startlands.';
-
-      if (attempt + 1 < MAX_POINT_ATTEMPTS) {
-        candidate = createRoundPoint(
-          origin,
-          settings,
-          pointIndex,
-          candidate.question,
-          [
-            ...validatedPoints.map((point) => point.coordinate),
-            candidate.coordinate,
-          ],
-          random,
-        );
+      attempts += 1;
+      if (attempts >= MAX_POINT_ATTEMPTS) {
+        break;
       }
+      candidate = createRoundPoint(
+        origin,
+        settings,
+        pointIndex,
+        candidate.question,
+        [
+          ...validatedPoints.map((point) => point.coordinate),
+          candidate.coordinate,
+        ],
+        random,
+      );
     }
 
     if (!accepted) {
