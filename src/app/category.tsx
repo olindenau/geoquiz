@@ -40,7 +40,7 @@ export default function CategoryScreen() {
   const [expandedQuestionId, setExpandedQuestionId] = useState<string | null>(null);
   const [formVisible, setFormVisible] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuizQuestion | null>(null);
-  const readOnly = phase === 'playing' || phase === 'locating';
+  const readOnly = phase === 'playing' || phase === 'locating' || phase === 'review';
 
   const categoryQuestions = allQuestions.filter((question) => question.category === categoryName);
   const categoryInfo = categories.find((category) => category.name === categoryName);

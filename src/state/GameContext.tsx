@@ -32,7 +32,7 @@ import {
 } from '../lib/questionSelection';
 import { useQuestions } from './QuestionContext';
 
-export type GamePhase = 'idle' | 'locating' | 'playing' | 'finished';
+export type GamePhase = 'idle' | 'locating' | 'review' | 'playing' | 'finished';
 export type RoundEndReason = 'completed' | 'manual' | null;
 export type StartStep = 'permission' | 'location' | 'questions' | 'geocheck';
 
@@ -74,6 +74,12 @@ type GameContextValue = GameState & {
   submitWaterPoint: (coordinate: Coordinate) => void;
   /** Manuelle Platzierung abbrechen; der Rundenstart wird mit einer Meldung beendet. */
   cancelWaterPlacement: () => void;
+  /** Verschiebt einen Punkt in der Vorschau (ohne erneute Online-Prüfung). */
+  movePoint: (pointId: string, coordinate: Coordinate) => void;
+  /** Bestätigt die Vorschau und startet das Spiel. */
+  confirmReview: () => void;
+  /** Bricht die Vorschau ab und beendet den Rundenstart. */
+  cancelReview: () => void;
 };
 
 const initialState: GameState = {
@@ -274,7 +280,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         );
 
         setState({
-          phase: 'playing',
+          phase: 'review',
           origin,
           currentLocation: origin,
           settings: roundSettings,
@@ -431,6 +437,34 @@ export function GameProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const movePoint = useCallback((pointId: string, coordinate: Coordinate) => {
+    setState((previous) => {
+      if (previous.phase !== 'review') {
+        return previous;
+      }
+      return {
+        ...previous,
+        points: previous.points.map((point) =>
+          point.id === pointId ? { ...point, coordinate } : point,
+        ),
+      };
+    });
+  }, []);
+
+  const confirmReview = useCallback(() => {
+    setState((previous) =>
+      previous.phase === 'review' ? { ...previous, phase: 'playing' } : previous,
+    );
+  }, []);
+
+  const cancelReview = useCallback(() => {
+    setState((previous) =>
+      previous.phase === 'review'
+        ? { ...initialState, settings: previous.settings }
+        : previous,
+    );
+  }, []);
+
   const value = useMemo<GameContextValue>(
     () => ({
       ...state,
@@ -443,6 +477,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       clearError,
       submitWaterPoint,
       cancelWaterPlacement,
+      movePoint,
+      confirmReview,
+      cancelReview,
     }),
     [
       state,
@@ -455,6 +492,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       clearError,
       submitWaterPoint,
       cancelWaterPlacement,
+      movePoint,
+      confirmReview,
+      cancelReview,
     ],
   );
 

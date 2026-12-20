@@ -169,7 +169,10 @@ abgelehnt, bleibt jeder bereits gültige Punkt unverändert. Nur der abgelehnte 
 fünf Mal neu erzeugt; dabei werden die akzeptierten und übrigen Punkte für den Mindestabstand
 berücksichtigt. **Liegt ein Punkt im Wasser, pausiert der Rundenstart und du platzierst den
 Punkt selbst auf der Karte** („Wasserpunkt platzieren“); die gewählte Position wird erneut
-geprüft. Der Rundenstart zeigt den aktuellen Schritt an; hängende Standortanfragen und einzelne
+geprüft. Nach dem Setzen aller Punkte öffnet sich eine **Vorschaukarte** („Punkte überprüfen“),
+in der du jeden Punkt per Drag & Drop verschieben kannst – die neue Position wird direkt
+übernommen, ohne erneute Online-Prüfung. Erst mit „Runde starten“ beginnt das Spiel.
+Der Rundenstart zeigt den aktuellen Schritt an; hängende Standortanfragen und einzelne
 Online-Anfragen haben eigene Time-outs (es gibt keine starre Gesamtfrist für die Geoprüfung,
 damit auch große Runden nicht vorzeitig abgebrochen werden). Startfehler erscheinen zusätzlich
 als Alarm und als sichtbarer Hinweis. Ein manuell gewählter Startpunkt kann auch starten, wenn

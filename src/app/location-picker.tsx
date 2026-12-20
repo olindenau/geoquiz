@@ -123,7 +123,7 @@ export default function LocationPickerScreen() {
     }
     const started = await startRound(settings, selected);
     if (started) {
-      router.replace('/game');
+      router.replace('/review');
     }
   };
 

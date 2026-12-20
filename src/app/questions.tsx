@@ -36,7 +36,7 @@ export default function QuestionsScreen() {
   } = useQuestions();
   const [formVisible, setFormVisible] = useState(false);
   const [importing, setImporting] = useState(false);
-  const readOnly = phase === 'playing' || phase === 'locating';
+  const readOnly = phase === 'playing' || phase === 'locating' || phase === 'review';
 
   const openAddForm = () => {
     setFormVisible(true);

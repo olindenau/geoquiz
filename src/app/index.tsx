@@ -62,7 +62,7 @@ export default function StartScreen() {
 
     const started = await startRound(settings);
     if (started) {
-      router.push('/game');
+      router.push('/review');
     }
   };
 

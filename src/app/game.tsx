@@ -161,7 +161,9 @@ export default function GameScreen() {
   const applySettings = async (nextSettings: RoundSettings) => {
     setSettingsVisible(false);
     const started = await startRound(nextSettings);
-    if (!started) {
+    if (started) {
+      router.push('/review');
+    } else {
       router.replace('/');
     }
   };
@@ -201,7 +203,7 @@ export default function GameScreen() {
     );
   }
 
-  if (phase === 'locating') {
+  if (phase === 'locating' || phase === 'review') {
     return (
       <SafeAreaView style={styles.messageScreen}>
         <ActivityIndicator size="large" color={colors.primary} />
