@@ -1,18 +1,22 @@
 import * as Location from 'expo-location';
-import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import MapView, { Circle, Marker, UrlTile } from 'react-native-maps';
+  Camera,
+  GeoJSONSource,
+  Layer,
+  Map,
+  RasterSource,
+  ViewAnnotation,
+  type CameraRef,
+} from '@maplibre/maplibre-react-native';
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
 import { StartStatusText } from '../components/StartStatusText';
+import { circlePolygon, fromLngLat, toLngLat, zoomForRadius, type LngLat } from '../lib/geo';
 import type { Coordinate } from '../lib/haversine';
 import { MAP_TILE_CONFIG } from '../lib/mapView';
 import { filterQuestions } from '../lib/questionSelection';
@@ -25,25 +29,20 @@ import { useGame } from '../state/GameContext';
 import { useQuestions } from '../state/QuestionContext';
 import { colors } from '../theme';
 
-const DEFAULT_REGION = {
-  latitude: 51.1657,
-  longitude: 10.4515,
-  latitudeDelta: 5,
-  longitudeDelta: 5,
+const blankMapStyle: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: 'background',
+      type: 'background',
+      paint: { 'background-color': '#e8e6e1' },
+    },
+  ],
 };
 
-function regionFor(coordinate: Coordinate, radiusMeters: number) {
-  return {
-    latitude: coordinate.latitude,
-    longitude: coordinate.longitude,
-    latitudeDelta: Math.max(0.035, (radiusMeters * 2.5) / 111_320),
-    longitudeDelta: Math.max(
-      0.035,
-      (radiusMeters * 2.5) /
-        (111_320 * Math.max(0.2, Math.cos((coordinate.latitude * Math.PI) / 180))),
-    ),
-  };
-}
+const DEFAULT_CENTER: LngLat = [10.4515, 51.1657];
+const DEFAULT_ZOOM = 5;
 
 export default function LocationPickerScreen() {
   const params = useLocalSearchParams<{
@@ -51,7 +50,7 @@ export default function LocationPickerScreen() {
     pointCount?: string;
     questionRadius?: string;
   }>();
-  const mapRef = useRef<MapView>(null);
+  const cameraRef = useRef<CameraRef>(null);
   const [currentLocation, setCurrentLocation] = useState<Coordinate | null>(null);
   const [selected, setSelected] = useState<Coordinate | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -69,10 +68,9 @@ export default function LocationPickerScreen() {
   );
   const availableQuestionCount = filterQuestions(questions, selectionOptions).length;
   const settingsError = getRoundSettingsError(settings, availableQuestionCount);
-  const initialCoordinate = selected ?? currentLocation;
   const tile = MAP_TILE_CONFIG.topographic;
 
-  const loadCurrentLocation = async (requestPermission: boolean) => {
+  const loadCurrentLocation = useCallback(async (requestPermission: boolean) => {
     setLocalError(null);
     try {
       let permission = await Location.getForegroundPermissionsAsync();
@@ -94,21 +92,20 @@ export default function LocationPickerScreen() {
       };
       setCurrentLocation(coordinate);
       setSelected((previous) => previous ?? coordinate);
+      cameraRef.current?.easeTo({
+        center: toLngLat(coordinate),
+        zoom: zoomForRadius(settings.radiusMeters, coordinate.latitude),
+        duration: 400,
+      });
     } catch {
       setLocalError('Der aktuelle Standort konnte nicht ermittelt werden. Tippe stattdessen auf die Karte.');
     }
-  };
+  }, [settings.radiusMeters]);
 
   useEffect(() => {
     // Der asynchrone Standortload darf den ersten Render nicht blockieren.
     void Promise.resolve().then(() => loadCurrentLocation(false));
-  }, []);
-
-  useEffect(() => {
-    if (currentLocation && !selected) {
-      void mapRef.current?.animateToRegion(regionFor(currentLocation, settings.radiusMeters), 400);
-    }
-  }, [currentLocation, selected, settings.radiusMeters]);
+  }, [loadCurrentLocation]);
 
   const startAtSelectedPoint = async () => {
     clearError();
@@ -127,6 +124,22 @@ export default function LocationPickerScreen() {
     }
   };
 
+  const initialCenter = selected ?? currentLocation;
+  const selectedCircle: GeoJSON.Feature<GeoJSON.Polygon> | null = selected
+    ? {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [circlePolygon(selected, settings.radiusMeters).map(toLngLat)],
+        },
+      }
+    : null;
+  const selectedCircleData: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
+    type: 'FeatureCollection',
+    features: selectedCircle ? [selectedCircle] : [],
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <View style={styles.header}>
@@ -143,43 +156,50 @@ export default function LocationPickerScreen() {
         </Text>
       )}
       <View style={styles.mapContainer}>
-        <MapView
-          ref={mapRef}
+        <Map
           style={StyleSheet.absoluteFill}
-          initialRegion={initialCoordinate ? regionFor(initialCoordinate, settings.radiusMeters) : DEFAULT_REGION}
-          mapType={Platform.OS === 'android' ? 'none' : 'standard'}
-          showsUserLocation={false}
-          showsMyLocationButton={false}
-          toolbarEnabled={false}
-          onPress={(event) => setSelected(event.nativeEvent.coordinate)}
+          mapStyle={blankMapStyle}
+          onPress={(event) => setSelected(fromLngLat(event.nativeEvent.lngLat))}
         >
-          <UrlTile
-            urlTemplate={tile.url}
-            maximumNativeZ={17}
-            maximumZ={20}
+          <Camera
+            ref={cameraRef}
+            initialViewState={
+              initialCenter
+                ? {
+                    center: toLngLat(initialCenter),
+                    zoom: zoomForRadius(settings.radiusMeters, initialCenter.latitude),
+                  }
+                : { center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM }
+            }
           />
-          {selected && (
-            <Circle
-              center={selected}
-              radius={settings.radiusMeters}
-              fillColor="rgba(11, 95, 255, 0.10)"
-              strokeColor="rgba(11, 95, 255, 0.72)"
-              strokeWidth={3}
+          <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={20}>
+            <Layer id="tiles-raster" type="raster" />
+          </RasterSource>
+          <GeoJSONSource id="selected-circle" data={selectedCircleData}>
+            <Layer
+              id="selected-circle-fill"
+              type="fill"
+              paint={{ 'fill-color': colors.primary, 'fill-opacity': 0.1 }}
             />
-          )}
+            <Layer
+              id="selected-circle-line"
+              type="line"
+              paint={{ 'line-color': colors.primary, 'line-width': 2, 'line-opacity': 0.7 }}
+            />
+          </GeoJSONSource>
           {currentLocation && (
-            <Marker coordinate={currentLocation} title="Aktueller Standort">
+            <ViewAnnotation lngLat={toLngLat(currentLocation)}>
               <View style={styles.currentLocationDot} />
-            </Marker>
+            </ViewAnnotation>
           )}
           {selected && (
-            <Marker coordinate={selected} title="Startpunkt" anchor={{ x: 0.5, y: 0.5 }}>
+            <ViewAnnotation lngLat={toLngLat(selected)}>
               <View style={styles.selectedMarker}>
                 <Text style={styles.selectedMarkerText}>?</Text>
               </View>
-            </Marker>
+            </ViewAnnotation>
           )}
-        </MapView>
+        </Map>
         <View style={styles.attribution} pointerEvents="none">
           {tile.attribution.map((line) => (
             <Text key={line} style={styles.attributionText}>{line}</Text>

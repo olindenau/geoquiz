@@ -1,19 +1,33 @@
-import React from 'react';
 import {
-  ActivityIndicator,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-  useColorScheme,
-} from 'react-native';
-import MapView, { Circle, Marker, UrlTile } from 'react-native-maps';
+  Camera,
+  GeoJSONSource,
+  Layer,
+  Map,
+  RasterSource,
+  ViewAnnotation,
+} from '@maplibre/maplibre-react-native';
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
+import React from 'react';
+import { ActivityIndicator, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
-import { getCategoryColor, withAlpha } from '../lib/categories';
+import { getCategoryColor } from '../lib/categories';
+import { circlePolygon, toLngLat, zoomForRadius } from '../lib/geo';
 import { formatDistance, type Coordinate } from '../lib/haversine';
 import { MAP_TILE_CONFIG, type MapViewMode } from '../lib/mapView';
 import { getNearestOpenPoint, type RoundPoint, type RoundSettings } from '../lib/round';
 import { colors } from '../theme';
+
+const blankMapStyle: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: 'background',
+      type: 'background',
+      paint: { 'background-color': '#e8e6e1' },
+    },
+  ],
+};
 
 type QuizMapProps = {
   origin: Coordinate | null;
@@ -46,69 +60,95 @@ export function QuizMap({
   }
 
   const nearest = getNearestOpenPoint(points, currentLocation);
-  const latitudeDelta = Math.max(0.035, (settings.radiusMeters * 2.5) / 111_320);
-  const longitudeDelta = Math.max(
-    0.035,
-    (settings.radiusMeters * 2.5) /
-      (111_320 * Math.max(0.2, Math.cos((origin.latitude * Math.PI) / 180))),
-  );
-  const initialRegion = {
-    latitude: origin.latitude,
-    longitude: origin.longitude,
-    latitudeDelta,
-    longitudeDelta,
-  };
-  const mapType = Platform.OS === 'android' ? 'none' : 'standard';
   const tile = MAP_TILE_CONFIG[mapView];
-  const playStroke = isDark ? 'rgba(147, 197, 253, 0.95)' : 'rgba(11, 95, 255, 0.72)';
-  const playFill = isDark ? 'rgba(96, 165, 250, 0.20)' : 'rgba(11, 95, 255, 0.10)';
+  const playColor = isDark ? '#93BDFD' : '#0B5FFF';
+
+  const circleFeatures: GeoJSON.Feature<GeoJSON.Polygon>[] = [
+    {
+      type: 'Feature',
+      properties: {
+        color: playColor,
+        fillOpacity: isDark ? 0.2 : 0.1,
+        lineColor: playColor,
+        lineOpacity: 0.9,
+        lineWidth: 3,
+      },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [circlePolygon(origin, settings.radiusMeters).map(toLngLat)],
+      },
+    },
+    ...points.map((point) => {
+      const categoryColor = getCategoryColor(point.question.category);
+      return {
+        type: 'Feature' as const,
+        properties: {
+          color: categoryColor,
+          fillOpacity: point.answered ? 0.07 : isDark ? 0.24 : 0.15,
+          lineColor: categoryColor,
+          lineOpacity: point.answered ? 0.45 : isDark ? 1 : 0.85,
+          lineWidth: point.answered ? 2 : 3,
+        },
+        geometry: {
+          type: 'Polygon' as const,
+          coordinates: [circlePolygon(point.coordinate, settings.questionRadiusMeters).map(toLngLat)],
+        },
+      };
+    }),
+  ];
+  const circlesData: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
+    type: 'FeatureCollection',
+    features: circleFeatures,
+  };
 
   return (
     <View style={styles.container}>
-      <MapView
-        style={StyleSheet.absoluteFill}
-        initialRegion={initialRegion}
-        mapType={mapType}
-        showsUserLocation={false}
-        showsMyLocationButton={false}
-        toolbarEnabled={false}
-      >
-        <UrlTile
-          key={mapView}
-          urlTemplate={tile.url}
-          maximumNativeZ={17}
-          maximumZ={20}
-          zIndex={0}
+      <Map style={StyleSheet.absoluteFill} mapStyle={blankMapStyle}>
+        <Camera
+          initialViewState={{
+            center: toLngLat(origin),
+            zoom: zoomForRadius(settings.radiusMeters, origin.latitude),
+          }}
         />
-        <Circle
-          center={origin}
-          radius={settings.radiusMeters}
-          fillColor={playFill}
-          strokeColor={playStroke}
-          strokeWidth={3}
-          zIndex={1}
-        />
+        <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={20}>
+          <Layer id="tiles-raster" type="raster" />
+        </RasterSource>
+        <GeoJSONSource id="circles" data={circlesData}>
+          <Layer
+            id="circles-fill"
+            type="fill"
+            paint={{
+              'fill-color': ['get', 'color'],
+              'fill-opacity': ['get', 'fillOpacity'],
+            }}
+          />
+          <Layer
+            id="circles-line"
+            type="line"
+            paint={{
+              'line-color': ['get', 'lineColor'],
+              'line-opacity': ['get', 'lineOpacity'],
+              'line-width': ['get', 'lineWidth'],
+            }}
+          />
+        </GeoJSONSource>
         {points.map((point) => {
           const categoryColor = getCategoryColor(point.question.category);
           return (
-            <Circle
-              key={`question-circle-${point.id}`}
-              center={point.coordinate}
-              radius={settings.questionRadiusMeters}
-              fillColor={withAlpha(categoryColor, point.answered ? 0.07 : isDark ? 0.24 : 0.15)}
-              strokeColor={withAlpha(categoryColor, point.answered ? 0.45 : isDark ? 1 : 0.85)}
-              strokeWidth={point.answered ? 2 : 3}
-              zIndex={1}
-            />
+            <ViewAnnotation key={point.id} lngLat={toLngLat(point.coordinate)}>
+              <View
+                style={[
+                  styles.marker,
+                  point.answered ? styles.markerDone : { backgroundColor: categoryColor },
+                ]}
+              >
+                <Text style={styles.markerText}>{point.answered ? '✓' : '?'}</Text>
+              </View>
+            </ViewAnnotation>
           );
         })}
-        <Marker
-          coordinate={currentLocation}
-          title="Dein Standort"
-          anchor={{ x: 0.5, y: 0.5 }}
-          zIndex={2}
-        >
-          <View collapsable={false} style={styles.userLocationContainer}>
+        <ViewAnnotation lngLat={toLngLat(currentLocation)}>
+          <View style={styles.userLocationContainer}>
             {heading === null || heading === undefined ? (
               <View style={styles.userLocation} />
             ) : (
@@ -120,30 +160,8 @@ export function QuizMap({
               </Text>
             )}
           </View>
-        </Marker>
-        {points.map((point) => {
-          const categoryColor = getCategoryColor(point.question.category);
-          return (
-            <Marker
-              key={`${point.id}-${point.answered}`}
-              coordinate={point.coordinate}
-              title={point.answered ? 'Punkt geschafft' : point.question.category}
-              anchor={{ x: 0.5, y: 0.5 }}
-              zIndex={2}
-            >
-              <View
-                collapsable={false}
-                style={[
-                  styles.marker,
-                  point.answered ? styles.markerDone : { backgroundColor: categoryColor },
-                ]}
-              >
-                <Text style={styles.markerText}>{point.answered ? '✓' : '?'}</Text>
-              </View>
-            </Marker>
-          );
-        })}
-      </MapView>
+        </ViewAnnotation>
+      </Map>
       <View style={styles.distanceBadge} pointerEvents="none">
         <Text style={styles.distanceText}>
           {nearest ? formatDistance(nearest.distance) : 'Alle Punkte geschafft'}
@@ -151,13 +169,7 @@ export function QuizMap({
       </View>
       <View style={styles.attribution} pointerEvents="none">
         {tile.attribution.map((line) => (
-          <Text
-            key={line}
-            style={[
-              styles.attributionText,
-              isDark && styles.attributionTextDark,
-            ]}
-          >
+          <Text key={line} style={[styles.attributionText, isDark && styles.attributionTextDark]}>
             {line}
           </Text>
         ))}

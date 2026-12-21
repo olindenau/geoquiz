@@ -1,53 +1,47 @@
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
 import {
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
+  Camera,
+  GeoJSONSource,
+  Layer,
+  Map,
+  RasterSource,
+  ViewAnnotation,
+  type CameraRef,
+} from '@maplibre/maplibre-react-native';
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
+import { router } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
+import { fromLngLat, toLngLat, type LngLat } from '../lib/geo';
 import type { Coordinate } from '../lib/haversine';
 import { MAP_TILE_CONFIG } from '../lib/mapView';
-import {
-  DEFAULT_ROUND_SETTINGS,
-  getRoundSettingsError,
-} from '../lib/round';
+import { DEFAULT_ROUND_SETTINGS, getRoundSettingsError } from '../lib/round';
 import { useGame } from '../state/GameContext';
 import { useQuestions } from '../state/QuestionContext';
 import { filterQuestions } from '../lib/questionSelection';
 import { colors } from '../theme';
 
-const DEFAULT_REGION = {
-  latitude: 51.1657,
-  longitude: 10.4515,
-  latitudeDelta: 5,
-  longitudeDelta: 5,
+const blankMapStyle: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: 'background',
+      type: 'background',
+      paint: { 'background-color': '#e8e6e1' },
+    },
+  ],
 };
 
-function regionFor(coordinate: Coordinate, radiusMeters: number) {
-  return {
-    latitude: coordinate.latitude,
-    longitude: coordinate.longitude,
-    latitudeDelta: Math.max(0.005, (radiusMeters * 2.5) / 111_320),
-    longitudeDelta: Math.max(
-      0.005,
-      (radiusMeters * 2.5) /
-        (111_320 * Math.max(0.2, Math.cos((coordinate.latitude * Math.PI) / 180))),
-    ),
-  };
-}
+const DEFAULT_CENTER: LngLat = [10.4515, 51.1657];
 
 export default function WalkScreen() {
   const { startWalkRound, isStarting } = useGame();
   const { questions, selectedCategories, questionLanguage, isLoaded } = useQuestions();
-  const mapRef = useRef<MapView>(null);
+  const mapCameraRef = useRef<CameraRef>(null);
   const [step, setStep] = useState<'map' | 'settings'>('map');
   const [waypoints, setWaypoints] = useState<Coordinate[]>([]);
   const [currentLocation, setCurrentLocation] = useState<Coordinate | null>(null);
@@ -62,7 +56,7 @@ export default function WalkScreen() {
   const tile = MAP_TILE_CONFIG.topographic;
   const first = waypoints[0];
 
-  const loadCurrentLocation = async (requestPermission: boolean) => {
+  const loadCurrentLocation = useCallback(async (requestPermission: boolean) => {
     setError(null);
     try {
       let permission = await Location.getForegroundPermissionsAsync();
@@ -88,18 +82,18 @@ export default function WalkScreen() {
       // Der aktuelle Standort ist der Ausgangspunkt der Strecke, solange noch
       // kein eigener Wegpunkt gesetzt wurde.
       setWaypoints((previous) => (previous.length === 0 ? [coordinate] : previous));
-      mapRef.current?.animateToRegion(regionFor(coordinate, 500), 400);
+      mapCameraRef.current?.easeTo({ center: toLngLat(coordinate), zoom: 16, duration: 400 });
     } catch {
       if (requestPermission) {
         setError('Der aktuelle Standort konnte nicht ermittelt werden. Tippe stattdessen auf die Karte.');
       }
     }
-  };
+  }, []);
 
   useEffect(() => {
     // Der asynchrone Standortload darf den ersten Render nicht blockieren.
     void Promise.resolve().then(() => loadCurrentLocation(false));
-  }, []);
+  }, [loadCurrentLocation]);
 
   const addWaypoint = (coordinate: Coordinate) => {
     setError(null);
@@ -192,6 +186,20 @@ export default function WalkScreen() {
     );
   }
 
+  const routeData: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
+    type: 'FeatureCollection',
+    features:
+      waypoints.length > 1
+        ? [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'LineString', coordinates: waypoints.map(toLngLat) },
+            },
+          ]
+        : [],
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <View style={styles.header}>
@@ -204,39 +212,42 @@ export default function WalkScreen() {
       </Text>
       {error && <Text style={styles.error}>{error}</Text>}
       <View style={styles.mapContainer}>
-        <MapView
-          ref={mapRef}
+        <Map
           style={StyleSheet.absoluteFill}
-          initialRegion={first ? { ...first, latitudeDelta: 0.05, longitudeDelta: 0.05 } : DEFAULT_REGION}
-          mapType={Platform.OS === 'android' ? 'none' : 'standard'}
-          showsUserLocation={false}
-          showsMyLocationButton={false}
-          toolbarEnabled={false}
-          onPress={(event) => addWaypoint(event.nativeEvent.coordinate)}
+          mapStyle={blankMapStyle}
+          onPress={(event) => addWaypoint(fromLngLat(event.nativeEvent.lngLat))}
         >
-          <UrlTile urlTemplate={tile.url} maximumNativeZ={17} maximumZ={20} zIndex={0} />
-          {waypoints.length > 1 && (
-            <Polyline coordinates={waypoints} strokeColor={colors.primary} strokeWidth={4} zIndex={1} />
-          )}
+          <Camera
+            ref={mapCameraRef}
+            initialViewState={
+              first
+                ? { center: toLngLat(first), zoom: 16 }
+                : { center: DEFAULT_CENTER, zoom: 5 }
+            }
+          />
+          <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={20}>
+            <Layer id="tiles-raster" type="raster" />
+          </RasterSource>
+          <GeoJSONSource id="route" data={routeData}>
+            <Layer
+              id="route-line"
+              type="line"
+              paint={{ 'line-color': colors.primary, 'line-width': 4 }}
+            />
+          </GeoJSONSource>
           {waypoints.map((waypoint, index) => (
-            <Marker
-              key={`waypoint-${index}`}
-              coordinate={waypoint}
-              title={`Wegpunkt ${index + 1}`}
-              anchor={{ x: 0.5, y: 0.5 }}
-              zIndex={2}
-            >
+            <ViewAnnotation key={`waypoint-${index}`} lngLat={toLngLat(waypoint)}>
               <View style={styles.waypointMarker}>
                 <Text style={styles.waypointText}>{index + 1}</Text>
               </View>
-            </Marker>
+            </ViewAnnotation>
           ))}
           {currentLocation && waypoints[0] !== currentLocation && (
-            <Marker coordinate={currentLocation} title="Aktueller Standort" zIndex={2}>
+            <ViewAnnotation lngLat={toLngLat(currentLocation)}>
               <View style={styles.currentLocationDot} />
-            </Marker>
+            </ViewAnnotation>
           )}
-        </MapView>
+        </Map>
         <View style={styles.attribution} pointerEvents="none">
           {tile.attribution.map((line) => (
             <Text key={line} style={styles.attributionText}>{line}</Text>

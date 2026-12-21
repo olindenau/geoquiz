@@ -1,13 +1,34 @@
+import {
+  Camera,
+  GeoJSONSource,
+  Layer,
+  Map,
+  RasterSource,
+  ViewAnnotation,
+} from '@maplibre/maplibre-react-native';
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { router } from 'expo-router';
 import React, { useEffect } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { Circle, Marker, UrlTile } from 'react-native-maps';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
+import { circlePolygon, fromLngLat, toLngLat, zoomForRadius } from '../lib/geo';
 import { MAP_TILE_CONFIG } from '../lib/mapView';
 import { useGame } from '../state/GameContext';
 import { colors } from '../theme';
+
+const blankMapStyle: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: 'background',
+      type: 'background',
+      paint: { 'background-color': '#e8e6e1' },
+    },
+  ],
+};
 
 export default function ReviewScreen() {
   const { phase, points, settings, origin, movePoint, confirmReview, cancelReview } = useGame();
@@ -15,7 +36,7 @@ export default function ReviewScreen() {
   useEffect(() => {
     return () => {
       // Verlässt der Spieler die Vorschau ohne zu bestätigen oder abzubrechen
-      // (z. B. per Hardware-Zurück), wird der Rundenstart sauber beendet,
+      // (z. B. Hardware-Zurück), wird der Rundenstart sauber beendet,
       // damit Fragenverwaltung und Startseiten nicht gesperrt bleiben.
       cancelReview();
     };
@@ -26,12 +47,20 @@ export default function ReviewScreen() {
   }
 
   const tile = MAP_TILE_CONFIG.topographic;
-  const latitudeDelta = Math.max(0.035, (settings.radiusMeters * 2.5) / 111_320);
-  const longitudeDelta = Math.max(
-    0.035,
-    (settings.radiusMeters * 2.5) /
-      (111_320 * Math.max(0.2, Math.cos((origin.latitude * Math.PI) / 180))),
-  );
+
+  const originCircle: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [circlePolygon(origin, settings.radiusMeters).map(toLngLat)],
+        },
+      },
+    ],
+  };
 
   const start = () => {
     confirmReview();
@@ -51,45 +80,45 @@ export default function ReviewScreen() {
         gewünschte Position – so kannst du Punkte im Wasser an Land verschieben.
       </Text>
       <View style={styles.mapContainer}>
-        <MapView
-          style={StyleSheet.absoluteFill}
-          initialRegion={{
-            latitude: origin.latitude,
-            longitude: origin.longitude,
-            latitudeDelta,
-            longitudeDelta,
-          }}
-          mapType={Platform.OS === 'android' ? 'none' : 'standard'}
-          showsUserLocation={false}
-          showsMyLocationButton={false}
-          toolbarEnabled={false}
-        >
-          <UrlTile
-            urlTemplate={tile.url}
-            maximumNativeZ={17}
-            maximumZ={20}
-            zIndex={0}
+        <Map style={StyleSheet.absoluteFill} mapStyle={blankMapStyle}>
+          <Camera
+            initialViewState={{
+              center: toLngLat(origin),
+              zoom: zoomForRadius(settings.radiusMeters, origin.latitude),
+            }}
           />
-          <Circle
-            center={origin}
-            radius={settings.radiusMeters}
-            fillColor="rgba(11, 95, 255, 0.06)"
-            strokeColor="rgba(11, 95, 255, 0.45)"
-            strokeWidth={2}
-            zIndex={1}
-          />
-          <Marker coordinate={origin} title="Startpunkt" zIndex={2} />
+          <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={20}>
+            <Layer id="tiles-raster" type="raster" />
+          </RasterSource>
+          <GeoJSONSource id="origin-circle" data={originCircle}>
+            <Layer
+              id="origin-circle-fill"
+              type="fill"
+              paint={{ 'fill-color': colors.primary, 'fill-opacity': 0.06 }}
+            />
+            <Layer
+              id="origin-circle-line"
+              type="line"
+              paint={{ 'line-color': colors.primary, 'line-width': 2, 'line-opacity': 0.45 }}
+            />
+          </GeoJSONSource>
+          <ViewAnnotation lngLat={toLngLat(origin)}>
+            <View style={styles.originDot} />
+          </ViewAnnotation>
           {points.map((point, index) => (
-            <Marker
+            <ViewAnnotation
               key={point.id}
-              coordinate={point.coordinate}
+              lngLat={toLngLat(point.coordinate)}
               title={`Punkt ${index + 1}: ${point.question.category}`}
               draggable
-              onDragEnd={(event) => movePoint(point.id, event.nativeEvent.coordinate)}
-              zIndex={3}
-            />
+              onDragEnd={(event) => movePoint(point.id, fromLngLat(event.nativeEvent.lngLat))}
+            >
+              <View style={styles.pointMarker}>
+                <Text style={styles.pointMarkerText}>{index + 1}</Text>
+              </View>
+            </ViewAnnotation>
           ))}
-        </MapView>
+        </Map>
         <View style={styles.attribution} pointerEvents="none">
           {tile.attribution.map((line) => (
             <Text key={line} style={styles.attributionText}>{line}</Text>
@@ -134,6 +163,29 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  originDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    borderWidth: 4,
+    borderColor: colors.white,
+  },
+  pointMarker: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryDark,
+    borderWidth: 3,
+    borderColor: colors.white,
+  },
+  pointMarkerText: {
+    color: colors.white,
+    fontSize: 18,
+    fontWeight: '900',
   },
   attribution: {
     position: 'absolute',

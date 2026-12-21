@@ -133,9 +133,10 @@ mit der vorhandenen Beispielfrage zum Neuen Testament.
 
 ## Karten und attributionen
 
-In dieser Expo-Go-Version werden **keine Google- oder Apple-nativen Kartenansichten** verwendet.
-Es gibt bewusst keine Satellitenansicht ohne einen geeigneten, gegebenenfalls kostenpflichtigen
-Provider.
+Die App verwendet **MapLibre** (`@maplibre/maplibre-react-native`) als Karten-Engine – ganz ohne
+Google- oder Apple-nativen Karten und ohne Google-API-Key. Die Kacheln werden als Raster-Quelle
+eingebunden. Es gibt bewusst keine Satellitenansicht ohne einen geeigneten, gegebenenfalls
+kostenpflichtigen Provider.
 
 - **Topografisch:** OpenTopoMap-Kacheln
   `https://tile.opentopomap.org/{z}/{x}/{y}.png`.
@@ -148,12 +149,9 @@ Die erforderlichen Quellenangaben werden sichtbar auf der Karte eingeblendet:
 - Straßenkarte: © OpenStreetMap-Mitwirkende sowie © CyclOSM / OSM France
 
 OpenStreetMap-/OpenTopoMap-/CyclOSM-Daten und -Darstellungen unterliegen ihren jeweiligen
-Lizenz- und Nutzungsbedingungen. Massendownloads sind nicht erlaubt. Die ursprüngliche OSM-
-Standardkachelquelle `tile.openstreetmap.org` blockt generische Android-`UrlTile`-User-Agents;
-daher werden die genannten Alternativquellen verwendet. Alle Karten benötigen Internet.
-
-OpenFreeMap/MapLibre ist für einen späteren Preview-Build mit Development Build vorgesehen und
-ist nicht Bestandteil dieser Expo-Go-Version.
+Lizenz- und Nutzungsbedingungen. Massendownloads sind nicht erlaubt. Alle Karten benötigen
+Internet. Da MapLibre ein natives Modul ist, läuft die App **nicht in Expo Go**, sondern nur in
+Development-/Preview-Builds.
 
 ## Punkte setzen und Vorschau
 
@@ -199,7 +197,7 @@ Unterstützung zeigt die App einen Hinweis statt abzustürzen.
 ## Technik
 
 - Expo SDK 58 mit TypeScript und Expo Router
-- `react-native-maps` mit OpenTopoMap- und CyclOSM-`UrlTile`
+- `@maplibre/maplibre-react-native` (MapLibre) mit OpenTopoMap- und CyclOSM-Raster-Kacheln
 - `expo-location` für Vordergrund-Position und `watchHeadingAsync` für den Kompass
 - React Context für Spielstand und Fragenverwaltung
 - AsyncStorage für eigene Fragen, Abwahlen und Spracheinstellungen
@@ -207,25 +205,22 @@ Unterstützung zeigt die App einen Hinweis statt abzustürzen.
 
 ## Setup
 
-Voraussetzungen: Node.js, npm und die [Expo Go](https://expo.dev/go)-App auf dem Handy.
+Voraussetzungen: Node.js und npm. Da die App MapLibre nutzt (nicht in Expo Go enthalten), wird
+zur Installation ein **Development-/Preview-Build** über EAS verwendet:
 
 ```bash
 npm install
+npx eas-cli build --platform android --profile preview
+```
+
+Die fertige APK kann von der EAS-Build-Seite geladen und auf dem Handy installiert werden.
+Für die Entwicklung mit Log-Übertragung auf den Computer startet man den Metro-Bundler:
+
+```bash
 npx expo start
 ```
 
-Danach den QR-Code mit Expo Go scannen. Handy und Computer müssen im selben WLAN sein. Falls
-das nicht möglich ist, kann der Tunnel-Modus verwendet werden:
-
-```bash
-npx expo start --tunnel
-```
-
-Für einen Android-Emulator oder ein verbundenes Android-Gerät:
-
-```bash
-npm run android
-```
+Und verbindet die Dev-App über WLAN damit (Handy und Computer müssen im selben WLAN sein).
 
 ## Konfiguration
 
@@ -269,13 +264,12 @@ Ein Android-Bundle lässt sich zusätzlich so prüfen:
 npx expo export --platform android
 ```
 
-## Bekannte Einschränkungen von Expo Go
+## Builds und Einschränkungen
 
-- Falls eine Expo-Go-Version `react-native-maps`, `expo-location` oder ein anderes natives Modul
-  nicht mitbringt, ist ein Development Build nötig, beispielsweise mit `npx expo run:android`
-  oder EAS Build.
-- Native Einstellungen aus `app.json` werden in Expo Go nicht wie in einem eigenen Build
-  angewendet. Vor der Standortanfrage zeigt die App zusätzlich eine eigene Erklärung an.
+- Die App nutzt MapLibre und läuft **nicht in Expo Go**; für Installation und Entwicklung ist ein
+  Development-/Preview-Build über EAS nötig (siehe Setup).
+- Native Einstellungen aus `app.json` werden nur in eigenen Builds angewendet. Vor der
+  Standortanfrage zeigt die App zusätzlich eine eigene Erklärung an.
 - Kartenkacheln und Standortupdates brauchen eine aktive Internetverbindung für die Kartendarstellung.
   Offline-Karten sind nicht enthalten. Die Punkte werden lokal erzeugt und benötigen kein Internet.
 - Lokale Benachrichtigungen bei Fragepunkten werden in Expo Go auf Android nicht zuverlässig
