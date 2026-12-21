@@ -163,6 +163,7 @@ export default function LocationPickerScreen() {
         >
           <Camera
             ref={cameraRef}
+            maxZoom={tile.maxZoom}
             initialViewState={
               initialCenter
                 ? {
@@ -172,7 +173,7 @@ export default function LocationPickerScreen() {
                 : { center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM }
             }
           />
-          <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={20}>
+          <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={tile.maxZoom}>
             <Layer id="tiles-raster" type="raster" />
           </RasterSource>
           <GeoJSONSource id="selected-circle" data={selectedCircleData}>

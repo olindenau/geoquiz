@@ -219,13 +219,14 @@ export default function WalkScreen() {
         >
           <Camera
             ref={mapCameraRef}
+            maxZoom={tile.maxZoom}
             initialViewState={
               first
                 ? { center: toLngLat(first), zoom: 16 }
                 : { center: DEFAULT_CENTER, zoom: 5 }
             }
           />
-          <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={20}>
+          <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={tile.maxZoom}>
             <Layer id="tiles-raster" type="raster" />
           </RasterSource>
           <GeoJSONSource id="route" data={routeData}>

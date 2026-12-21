@@ -86,8 +86,9 @@ export default function ReviewScreen() {
               center: toLngLat(origin),
               zoom: zoomForRadius(settings.radiusMeters, origin.latitude),
             }}
+            maxZoom={tile.maxZoom}
           />
-          <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={20}>
+          <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={tile.maxZoom}>
             <Layer id="tiles-raster" type="raster" />
           </RasterSource>
           <GeoJSONSource id="origin-circle" data={originCircle}>
