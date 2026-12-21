@@ -36,8 +36,17 @@
           "locationWhenInUsePermission": "GeoQuiz verwendet deinen Standort, um deine Position auf der Karte anzuzeigen, nahe Zielpunkte zu finden und Distanzen zu berechnen."
         }
       ],
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      "expo-updates"
     ],
+    "updates": {
+      "url": "https://u.expo.dev/7bdada69-f284-4612-901f-6a22c2b6138d",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "extra": {
       "router": {
         "asyncRoutes": {
