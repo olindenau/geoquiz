@@ -56,7 +56,7 @@ export default function GameScreen() {
   };
   const availableQuestionCount = filterQuestions(questions, selectionOptions).length;
   const mapKey = origin
-    ? `${origin.latitude}-${origin.longitude}-${settings.radiusMeters}-${settings.pointCount}-${settings.questionRadiusMeters}`
+    ? `${origin.latitude}-${origin.longitude}-${settings.radiusMeters}-${settings.pointCount}-${settings.questionRadiusMeters}-${mapView}`
     : 'map-placeholder';
 
   useEffect(() => {

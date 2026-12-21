@@ -111,7 +111,7 @@ export function QuizMap({
           }}
           maxZoom={tile.maxZoom}
         />
-        <RasterSource id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={tile.maxZoom}>
+        <RasterSource key={mapView} id="tiles" tiles={[tile.url]} tileSize={256} maxzoom={tile.maxZoom}>
           <Layer id="tiles-raster" type="raster" />
         </RasterSource>
         <GeoJSONSource id="circles" data={circlesData}>
