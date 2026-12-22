@@ -62,6 +62,12 @@ type GameState = {
   startedAt: number | null;
   /** Zurückgelegte Distanz in Metern während der laufenden Runde. */
   traveledDistanceMeters: number;
+  /** Spielmodus: 'standard' oder 'continuous' (fortlaufende Fragen alle x Meter). */
+  gameMode: 'standard' | 'continuous';
+  /** Abstand in Metern für fortlaufende Fragen (nur im continuous Modus). */
+  continuousDistanceMeters: number;
+  /** Distanz bei der der nächste Punkt im continuous Modus entsteht. */
+  nextContinuousPointAt: number;
 };
 
 type GameContextValue = GameState & {
@@ -84,6 +90,11 @@ type GameContextValue = GameState & {
     pointCount: number;
     questionRadiusMeters: number;
   }) => Promise<boolean>;
+  /** Startet ein fortlaufendes Quiz: neue Frage alle x Meter, Ende manuell. */
+  startContinuousRound: (input: {
+    distanceMeters: number;
+    questionRadiusMeters: number;
+  }) => Promise<boolean>;
   notificationsEnabled: boolean;
   setNotificationsEnabled: (enabled: boolean) => Promise<void>;
 };
@@ -103,6 +114,9 @@ const initialState: GameState = {
   startStep: null,
   startedAt: null,
   traveledDistanceMeters: 0,
+  gameMode: 'standard',
+  continuousDistanceMeters: 100,
+  nextContinuousPointAt: 100,
 };
 
 const GameContext = createContext<GameContextValue | undefined>(undefined);
@@ -166,7 +180,7 @@ function locationErrorMessage(error: unknown): string {
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GameState>(initialState);
-  const { questions, selectedCategories, questionLanguage } = useQuestions();
+  const { questions, selectedCategories, questionLanguage, selectedDifficulties } = useQuestions();
   const [notificationsEnabled, setNotificationsEnabledState] = useState(false);
   const [notificationsLoaded, setNotificationsLoaded] = useState(false);
 
@@ -233,11 +247,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const roundCategories = getRoundCategories(questions, {
         categories: selectedCategories,
         language: questionLanguage,
+        difficulties: selectedDifficulties,
       });
       const roundSettings: RoundSettings = { ...settings };
       const availableQuestionCount = filterQuestions(questions, {
         categories: selectedCategories,
         language: questionLanguage,
+        difficulties: selectedDifficulties,
       }).length;
 
       if (roundCategories.length === 0) {
@@ -311,10 +327,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const selectedQuestions = selectQuestionsForRound(questions, roundSettings.pointCount, {
           categories: roundCategories,
           language: questionLanguage,
+          difficulties: selectedDifficulties,
         });
         const points = createRoundPointsWithSettings(origin, roundSettings, selectedQuestions);
 
         setState({
+          ...initialState,
           phase: 'review',
           origin,
           currentLocation: origin,
@@ -349,7 +367,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [questions, selectedCategories, questionLanguage],
+    [questions, selectedCategories, questionLanguage, selectedDifficulties],
   );
 
   const endRound = useCallback(() => {
@@ -382,17 +400,56 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      const withLocation = {
+      let withLocation = {
         ...previous,
         currentLocation: coordinate,
         traveledDistanceMeters,
         error: null,
       };
+
+      // Im continuous Modus: neuen Punkt generieren wenn Distanz erreicht
+      if (
+        previous.gameMode === 'continuous' &&
+        traveledDistanceMeters >= previous.nextContinuousPointAt &&
+        previous.activePointId === null &&
+        previous.selectedAnswerIndex === null
+      ) {
+        const roundCategories = getRoundCategories(questions, {
+          categories: selectedCategories,
+          language: questionLanguage,
+          difficulties: selectedDifficulties,
+        });
+        if (roundCategories.length > 0) {
+          try {
+            const selectedQuestions = selectQuestionsForRound(questions, 1, {
+              categories: roundCategories,
+              language: questionLanguage,
+              difficulties: selectedDifficulties,
+            });
+            const newPoint: RoundPoint = {
+              id: `point-${previous.points.length + 1}`,
+              coordinate,
+              question: selectedQuestions[0],
+              answered: false,
+              selectedAnswerIndex: null,
+              isCorrect: null,
+            };
+            withLocation = {
+              ...withLocation,
+              points: [...previous.points, newPoint],
+              nextContinuousPointAt: previous.nextContinuousPointAt + previous.continuousDistanceMeters,
+            };
+          } catch {
+            // Fehler beim Auswählen einer Frage ignorieren
+          }
+        }
+      }
+
       if (previous.activePointId !== null || previous.selectedAnswerIndex !== null) {
         return withLocation;
       }
 
-      const nearest = getNearestOpenPoint(previous.points, coordinate);
+      const nearest = getNearestOpenPoint(withLocation.points, coordinate);
       const questionRadius = previous.settings.questionRadiusMeters;
       const isAccurateEnough =
         accuracy === null || accuracy === undefined || accuracy <= questionRadius;
@@ -401,7 +458,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
       return withLocation;
     });
-  }, []);
+  }, [questions, selectedCategories, questionLanguage, selectedDifficulties]);
 
   const answerQuestion = useCallback((answerIndex: number) => {
     setState((previous) => {
@@ -443,8 +500,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (previous.selectedAnswerIndex === null) {
         return previous;
       }
+      // Im continuous Modus endet das Spiel nie automatisch
       const allAnswered =
-        previous.points.length > 0 && previous.points.every((point) => point.answered);
+        previous.gameMode !== 'continuous' &&
+        previous.points.length > 0 &&
+        previous.points.every((point) => point.answered);
       return {
         ...previous,
         activePointId: null,
@@ -509,6 +569,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const roundCategories = getRoundCategories(questions, {
         categories: selectedCategories,
         language: questionLanguage,
+        difficulties: selectedDifficulties,
       });
       const maxDistance = Math.max(...waypoints.map((point) => haversine(origin, point)));
       const roundSettings: RoundSettings = {
@@ -522,6 +583,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const availableQuestionCount = filterQuestions(questions, {
         categories: selectedCategories,
         language: questionLanguage,
+        difficulties: selectedDifficulties,
       }).length;
 
       if (roundCategories.length === 0) {
@@ -558,6 +620,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const selectedQuestions = selectQuestionsForRound(questions, pointCount, {
         categories: roundCategories,
         language: questionLanguage,
+        difficulties: selectedDifficulties,
       });
       const points = createWalkingRoundPoints(waypoints, roundSettings, selectedQuestions);
 
@@ -571,7 +634,98 @@ export function GameProvider({ children }: { children: ReactNode }) {
       });
       return true;
     },
-    [questions, selectedCategories, questionLanguage],
+    [questions, selectedCategories, questionLanguage, selectedDifficulties],
+  );
+
+  const startContinuousRound = useCallback(
+    async (input: {
+      distanceMeters: number;
+      questionRadiusMeters: number;
+    }): Promise<boolean> => {
+      const { distanceMeters, questionRadiusMeters } = input;
+      if (!Number.isFinite(distanceMeters) || distanceMeters < 10) {
+        Alert.alert('Ungültiger Abstand', 'Der Abstand muss mindestens 10 Meter betragen.');
+        return false;
+      }
+
+      const roundCategories = getRoundCategories(questions, {
+        categories: selectedCategories,
+        language: questionLanguage,
+        difficulties: selectedDifficulties,
+      });
+      if (roundCategories.length === 0) {
+        Alert.alert(
+          'Runde nicht gestartet',
+          'Für die ausgewählte Fragensprache sind keine Kategorien mit Fragen aktiv.',
+        );
+        return false;
+      }
+
+      const granted = await requestLocationAccess();
+      if (!granted) {
+        Alert.alert(
+          'Standort erforderlich',
+          'Ohne Standortfreigabe kann das fortlaufende Quiz nicht starten.',
+        );
+        return false;
+      }
+
+      try {
+        const position = await withTimeout(
+          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+          LOCATION_TIMEOUT_MS,
+          'Der Standort konnte nicht ermittelt werden.',
+        );
+        const origin: Coordinate = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        };
+
+        // Erste Frage direkt am Startpunkt
+        const selectedQuestions = selectQuestionsForRound(questions, 1, {
+          categories: roundCategories,
+          language: questionLanguage,
+          difficulties: selectedDifficulties,
+        });
+        const firstPoint: RoundPoint = {
+          id: 'point-1',
+          coordinate: origin,
+          question: selectedQuestions[0],
+          answered: false,
+          selectedAnswerIndex: null,
+          isCorrect: null,
+        };
+
+        const roundSettings: RoundSettings = {
+          radiusMeters: 5000, // Groß genug für die Karte
+          pointCount: 1,
+          questionRadiusMeters,
+        };
+
+        setState({
+          ...initialState,
+          phase: 'playing',
+          origin,
+          currentLocation: origin,
+          settings: roundSettings,
+          points: [firstPoint],
+          gameMode: 'continuous',
+          continuousDistanceMeters: distanceMeters,
+          nextContinuousPointAt: distanceMeters,
+          startedAt: Date.now(),
+          traveledDistanceMeters: 0,
+        });
+        return true;
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Der Standort konnte nicht ermittelt werden.';
+        Alert.alert('Runde nicht gestartet', message);
+        return false;
+      }
+    },
+    [questions, selectedCategories, questionLanguage, selectedDifficulties],
   );
 
   const value = useMemo<GameContextValue>(
@@ -588,6 +742,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       confirmReview,
       cancelReview,
       startWalkRound,
+      startContinuousRound,
       notificationsEnabled,
       setNotificationsEnabled,
     }),
@@ -604,6 +759,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       confirmReview,
       cancelReview,
       startWalkRound,
+      startContinuousRound,
       notificationsEnabled,
       setNotificationsEnabled,
     ],

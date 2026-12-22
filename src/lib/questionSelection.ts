@@ -1,9 +1,13 @@
 import type { QuizQuestion } from '../data/questions';
 
+export type QuestionDifficulty = 1 | 2 | 3;
+
 export type QuestionSelectionOptions = {
   /** Leer oder omitted bedeutet: alle Kategorien. */
   categories?: string[];
   language?: string;
+  /** Leer oder omitted bedeutet: alle Schwierigkeitsgrade. */
+  difficulties?: QuestionDifficulty[];
 };
 
 export class QuestionSelectionError extends Error {
@@ -37,12 +41,18 @@ export function filterQuestions(
   const categories = options.categories?.length
     ? new Set(options.categories)
     : null;
+  const difficulties = options.difficulties?.length
+    ? new Set(options.difficulties)
+    : null;
 
   return questions.filter((question) => {
     const matchesLanguage =
       !language || question.language.trim().toLowerCase() === language;
     const matchesCategory = !categories || categories.has(question.category);
-    return matchesLanguage && matchesCategory;
+    // Fragen ohne difficulty-Feld werden als "mittel" (2) behandelt
+    const questionDifficulty = question.difficulty ?? 2;
+    const matchesDifficulty = !difficulties || difficulties.has(questionDifficulty);
+    return matchesLanguage && matchesCategory && matchesDifficulty;
   });
 }
 

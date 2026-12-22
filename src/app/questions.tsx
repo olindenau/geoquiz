@@ -22,6 +22,54 @@ import { useGame } from '../state/GameContext';
 import { useQuestions } from '../state/QuestionContext';
 import { appFontFamily, colors } from '../theme';
 
+const LLM_PROMPT = `Erstelle Quiz-Fragen im folgenden JSON-Format:
+
+[
+  {
+    "id": "eindeutige-id",
+    "question": "Die Frage?",
+    "answers": ["Antwort A", "Antwort B", "Antwort C", "Antwort D"],
+    "correctIndex": 0,
+    "category": "Kategorie",
+    "language": "de",
+    "difficulty": 1,
+    "bibleRef": "Optional: Bibelstelle"
+  }
+]
+
+Regeln:
+- difficulty: 1=leicht, 2=mittel, 3=schwer
+- correctIndex: 0-3 (Index der richtigen Antwort)
+- language: ISO-Sprachkürzel (z.B. "de", "en")
+- Erstelle 10-20 Fragen zu einem Thema deiner Wahl
+- Antworte NUR mit dem JSON, keine zusätzlichen Texte`;
+
+const IMPORT_EXPORT_PROMPT = `Import/Export Format für GeoQuiz Fragen:
+
+JSON-Format:
+[
+  {
+    "id": "frage-1",
+    "question": "Wer stillte den Sturm?",
+    "answers": ["Mose", "Noah", "David", "Jesus"],
+    "correctIndex": 3,
+    "category": "Neues Testament",
+    "language": "de",
+    "difficulty": 2,
+    "bibleRef": "Markus 4,35-41"
+  }
+]
+
+CSV-Format (Kopfzeile erforderlich):
+id,question,answers,correctIndex,category,language,difficulty,bibleRef
+frage-1,"Wer stillte den Sturm?","Mose|Noah|David|Jesus",3,Neues Testament,de,2,Markus 4,35-41
+
+Hinweise:
+- answers in CSV mit | trennen
+- difficulty: 1=leicht, 2=mittel, 3=schwer (optional, Default: 2)
+- bibleRef optional
+- correctIndex: 0-3`;
+
 export default function QuestionsScreen() {
   const { phase } = useGame();
   const {
@@ -199,6 +247,17 @@ export default function QuestionsScreen() {
               disabled={readOnly || importing}
             />
             <Text style={styles.formatText}>{QUESTION_IMPORT_FORMAT}</Text>
+
+            <Text style={styles.sectionTitle}>Prompt-Vorlagen</Text>
+            <Text style={styles.description}>
+              Tippe auf den Text, um ihn zu markieren und zu kopieren.
+            </Text>
+
+            <Text style={styles.promptLabel}>LLM-Prompt (Fragen erstellen)</Text>
+            <Text style={styles.promptText} selectable>{LLM_PROMPT}</Text>
+
+            <Text style={styles.promptLabel}>Import/Export-Prompt</Text>
+            <Text style={styles.promptText} selectable>{IMPORT_EXPORT_PROMPT}</Text>
           </>
         )}
       </ScrollView>
@@ -331,5 +390,22 @@ const styles = StyleSheet.create({
     fontFamily: appFontFamily,
     fontSize: 14,
     lineHeight: 20,
+  },
+  promptLabel: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  promptText: {
+    color: colors.muted,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    padding: 12,
+    fontFamily: appFontFamily,
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

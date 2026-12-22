@@ -11,6 +11,7 @@ import React, {
 
 import { questions as builtInQuestions, type QuizQuestion } from '../data/questions';
 import { getCategoryColor } from '../lib/categories';
+import type { QuestionDifficulty } from '../lib/questionSelection';
 
 const STORAGE_KEY = 'geoquiz-question-state-v1';
 
@@ -27,6 +28,7 @@ type StoredQuestionState = {
   disabledQuestionIds?: string[];
   disabledCategories?: string[];
   questionLanguage?: string;
+  selectedDifficulties?: QuestionDifficulty[];
 };
 
 type QuestionContextValue = {
@@ -40,9 +42,11 @@ type QuestionContextValue = {
   selectedCategories: string[];
   questionLanguage: string;
   availableLanguages: string[];
+  selectedDifficulties: QuestionDifficulty[];
   isLoaded: boolean;
   toggleQuestion: (questionId: string) => void;
   toggleCategory: (category: string) => void;
+  toggleDifficulty: (difficulty: QuestionDifficulty) => void;
   setQuestionLanguage: (language: string) => void;
   addQuestions: (incoming: QuizQuestion[]) => number;
   updateQuestion: (questionId: string, updated: QuizQuestion) => boolean;
@@ -83,6 +87,7 @@ export function QuestionProvider({ children }: { children: ReactNode }) {
   const [disabledQuestionIds, setDisabledQuestionIds] = useState<string[]>([]);
   const [disabledCategories, setDisabledCategories] = useState<string[]>([]);
   const [questionLanguage, setQuestionLanguage] = useState('de');
+  const [selectedDifficulties, setSelectedDifficulties] = useState<QuestionDifficulty[]>([1, 2, 3]);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -110,6 +115,13 @@ export function QuestionProvider({ children }: { children: ReactNode }) {
           if (typeof stored.questionLanguage === 'string' && stored.questionLanguage) {
             setQuestionLanguage(stored.questionLanguage);
           }
+          if (Array.isArray(stored.selectedDifficulties)) {
+            setSelectedDifficulties(
+              stored.selectedDifficulties.filter(
+                (d): d is QuestionDifficulty => d === 1 || d === 2 || d === 3,
+              ),
+            );
+          }
         } catch {
           // Ein beschädigter lokaler Speicher verhindert den App-Start nicht.
         }
@@ -134,9 +146,10 @@ export function QuestionProvider({ children }: { children: ReactNode }) {
       disabledQuestionIds,
       disabledCategories,
       questionLanguage,
+      selectedDifficulties,
     };
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stored)).catch(() => undefined);
-  }, [customQuestions, disabledQuestionIds, disabledCategories, questionLanguage, isLoaded]);
+  }, [customQuestions, disabledQuestionIds, disabledCategories, questionLanguage, selectedDifficulties, isLoaded]);
 
   const allQuestions = useMemo(
     () => [...builtInQuestions, ...customQuestions],
@@ -199,6 +212,14 @@ export function QuestionProvider({ children }: { children: ReactNode }) {
       previous.includes(category)
         ? previous.filter((name) => name !== category)
         : [...previous, category],
+    );
+  }, []);
+
+  const toggleDifficulty = useCallback((difficulty: QuestionDifficulty) => {
+    setSelectedDifficulties((previous) =>
+      previous.includes(difficulty)
+        ? previous.filter((d) => d !== difficulty)
+        : [...previous, difficulty].sort(),
     );
   }, []);
 
@@ -277,9 +298,11 @@ export function QuestionProvider({ children }: { children: ReactNode }) {
       selectedCategories,
       questionLanguage: activeQuestionLanguage,
       availableLanguages,
+      selectedDifficulties,
       isLoaded,
       toggleQuestion,
       toggleCategory,
+      toggleDifficulty,
       setQuestionLanguage,
       addQuestions,
       updateQuestion,
@@ -295,9 +318,11 @@ export function QuestionProvider({ children }: { children: ReactNode }) {
       selectedCategories,
       activeQuestionLanguage,
       availableLanguages,
+      selectedDifficulties,
       isLoaded,
       toggleQuestion,
       toggleCategory,
+      toggleDifficulty,
       addQuestions,
       updateQuestion,
       deleteQuestion,

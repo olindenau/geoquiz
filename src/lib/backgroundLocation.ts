@@ -66,9 +66,9 @@ export async function startBackgroundRound(round: ActiveBackgroundRound): Promis
     return false;
   }
   await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
-    accuracy: Location.Accuracy.Balanced,
-    timeInterval: 5000,
-    distanceInterval: 5,
+    accuracy: Location.Accuracy.High,
+    timeInterval: 3000,
+    distanceInterval: 2,
   });
   return true;
 }

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -11,10 +11,16 @@ import {
   getRoundSettingsError,
   parseRoundSettings,
 } from '../lib/round';
-import { filterQuestions, getRoundCategories } from '../lib/questionSelection';
+import { filterQuestions, getRoundCategories, type QuestionDifficulty } from '../lib/questionSelection';
 import { useGame } from '../state/GameContext';
 import { useQuestions } from '../state/QuestionContext';
 import { colors } from '../theme';
+
+const DIFFICULTY_LABELS: Record<QuestionDifficulty, string> = {
+  1: 'Leicht',
+  2: 'Mittel',
+  3: 'Schwer',
+};
 
 export default function StartScreen() {
   const { startRound, isStarting, error, clearError, notificationsEnabled, setNotificationsEnabled } =
@@ -23,6 +29,8 @@ export default function StartScreen() {
     questions,
     selectedCategories,
     questionLanguage,
+    selectedDifficulties,
+    toggleDifficulty,
     isLoaded,
   } = useQuestions();
   const [radiusInput, setRadiusInput] = useState(String(DEFAULT_ROUND_SETTINGS.radiusMeters));
@@ -35,6 +43,7 @@ export default function StartScreen() {
   const selectionOptions = {
     categories: selectedCategories,
     language: questionLanguage,
+    difficulties: selectedDifficulties,
   };
   const availableQuestionCount = filterQuestions(questions, selectionOptions).length;
   const categoryQuestionCount = getRoundCategories(questions, selectionOptions).length;
@@ -67,23 +76,6 @@ export default function StartScreen() {
     }
   };
 
-  const openLocationPicker = () => {
-    clearError();
-    setValidationError(null);
-    const settings = readSettings();
-    if (!settings) {
-      return;
-    }
-    router.push({
-      pathname: '/location-picker',
-      params: {
-        radius: String(settings.radiusMeters),
-        pointCount: String(settings.pointCount),
-        questionRadius: String(settings.questionRadiusMeters),
-      },
-    });
-  };
-
   const updateValue = (setter: (value: string) => void, value: string) => {
     setter(value);
     setValidationError(null);
@@ -105,6 +97,27 @@ export default function StartScreen() {
             {displayedError}
           </Text>
         )}
+
+        <Text style={styles.sectionTitle}>Schwierigkeitsgrade</Text>
+        <View style={styles.difficultyRow}>
+          {([1, 2, 3] as QuestionDifficulty[]).map((difficulty) => {
+            const selected = selectedDifficulties.includes(difficulty);
+            return (
+              <Pressable
+                key={difficulty}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => toggleDifficulty(difficulty)}
+                style={[styles.difficultyButton, selected && styles.selectedDifficulty]}
+              >
+                <Text style={[styles.difficultyText, selected && styles.selectedDifficultyText]}>
+                  {DIFFICULTY_LABELS[difficulty]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         <RoundSettingsFields
           radiusInput={radiusInput}
           pointCountInput={pointCountInput}
@@ -116,7 +129,7 @@ export default function StartScreen() {
           onQuestionRadiusChange={(value) => updateValue(setQuestionRadiusInput, value)}
         />
         <Text style={styles.hint}>
-          Fragensprache: {questionLanguage} · {categoryQuestionCount} Kategorien für diese Sprache ·{' '}
+          Fragensprache: {questionLanguage} · {categoryQuestionCount} Kategorien ·{' '}
           {availableQuestionCount} Fragen verfügbar
         </Text>
         <View style={styles.notificationRow}>
@@ -133,15 +146,9 @@ export default function StartScreen() {
           disabled={isStarting || !isLoaded}
         />
         <PrimaryButton
-          label="Startpunkt auf Karte wählen"
+          label="Weitere Spielvarianten"
           variant="secondary"
-          onPress={openLocationPicker}
-          disabled={isStarting || !isLoaded}
-        />
-        <PrimaryButton
-          label="Spaziergeh-Quiz"
-          variant="secondary"
-          onPress={() => router.push('/walk')}
+          onPress={() => router.push('/modes')}
           disabled={isStarting || !isLoaded}
         />
         <PrimaryButton
@@ -177,6 +184,38 @@ const styles = StyleSheet.create({
     fontSize: 21,
     lineHeight: 30,
     textAlign: 'center',
+  },
+  sectionTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '800',
+    marginTop: 8,
+  },
+  difficultyRow: {
+    flexDirection: 'row',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  difficultyButton: {
+    minWidth: 80,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedDifficulty: {
+    backgroundColor: colors.primary,
+  },
+  difficultyText: {
+    color: colors.primaryDark,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  selectedDifficultyText: {
+    color: colors.white,
   },
   hint: {
     color: colors.muted,

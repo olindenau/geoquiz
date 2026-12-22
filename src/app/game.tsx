@@ -59,6 +59,9 @@ export default function GameScreen() {
     error,
     startedAt,
     traveledDistanceMeters,
+    gameMode,
+    continuousDistanceMeters,
+    nextContinuousPointAt,
     startRound,
     endRound,
     updateLocation,
@@ -146,7 +149,7 @@ export default function GameScreen() {
       try {
         const nextSubscription = await Location.watchPositionAsync(
           {
-            accuracy: Location.Accuracy.Balanced,
+            accuracy: Location.Accuracy.High,
             timeInterval: 1000,
             distanceInterval: 1,
           },
@@ -293,17 +296,23 @@ export default function GameScreen() {
     );
   }
 
+  const isContinuous = gameMode === 'continuous';
+  const metersToNextPoint = isContinuous
+    ? Math.max(0, Math.ceil(nextContinuousPointAt - traveledDistanceMeters))
+    : 0;
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <ScoreHeader
         answeredCount={answeredCount}
         correctCount={correctCount}
-        total={points.length}
+        total={isContinuous ? answeredCount : points.length}
         onOpenSettings={() => setSettingsVisible(true)}
       />
       {startedAt && (
         <Text style={styles.statsText}>
           Zeit: {formatElapsed(startedAt, now)} · Strecke: {formatTraveled(traveledDistanceMeters)}
+          {isContinuous && ` · Nächste Frage in ~${metersToNextPoint} m`}
         </Text>
       )}
       {error && (
@@ -324,7 +333,9 @@ export default function GameScreen() {
         />
       </View>
       <Text style={styles.hint}>
-        Gehe zu einem farbigen ?-Punkt. Unter {settings.questionRadiusMeters} m öffnet sich die Frage.
+        {isContinuous
+          ? `Fortlaufendes Quiz: Neue Frage alle ${continuousDistanceMeters} m. Tippe auf Menü → Spiel beenden, wenn du aufhören willst.`
+          : `Gehe zu einem farbigen ?-Punkt. Unter ${settings.questionRadiusMeters} m öffnet sich die Frage.`}
       </Text>
       {activePoint && (
         <QuestionDialog
