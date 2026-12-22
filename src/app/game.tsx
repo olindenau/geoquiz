@@ -11,6 +11,11 @@ import { RoundSettingsModal } from '../components/RoundSettingsModal';
 import { ScoreHeader } from '../components/ScoreHeader';
 import { StartStatusText } from '../components/StartStatusText';
 import type { MapViewMode } from '../lib/mapView';
+import {
+  startBackgroundRound,
+  stopBackgroundRound,
+  updateBackgroundRound,
+} from '../lib/backgroundLocation';
 import { sendQuestionReachedNotification } from '../lib/notifications';
 import { filterQuestions } from '../lib/questionSelection';
 import type { RoundSettings } from '../lib/round';
@@ -98,6 +103,36 @@ export default function GameScreen() {
       void sendQuestionReachedNotification();
     }
   }, [activePointId, notificationsEnabled]);
+
+  useEffect(() => {
+    if (phase === 'playing' && points.length > 0) {
+      void startBackgroundRound({
+        points: points.map((point) => ({
+          id: point.id,
+          coordinate: point.coordinate,
+          answered: point.answered,
+        })),
+        questionRadiusMeters: settings.questionRadiusMeters,
+      }).catch(() => undefined);
+    } else if (phase === 'finished' || phase === 'idle') {
+      void stopBackgroundRound();
+    }
+    // Hintergrundupdates nur beim Phasenwechsel starten/beenden.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'playing') {
+      void updateBackgroundRound({
+        points: points.map((point) => ({
+          id: point.id,
+          coordinate: point.coordinate,
+          answered: point.answered,
+        })),
+        questionRadiusMeters: settings.questionRadiusMeters,
+      }).catch(() => undefined);
+    }
+  }, [points, phase, settings.questionRadiusMeters]);
 
   useEffect(() => {
     if (phase !== 'playing' || points.length === 0) {

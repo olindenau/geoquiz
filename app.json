@@ -14,7 +14,8 @@
       "package": "com.olindenau.geoquiz",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -33,7 +34,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "GeoQuiz verwendet deinen Standort, um deine Position auf der Karte anzuzeigen, nahe Zielpunkte zu finden und Distanzen zu berechnen."
+          "locationWhenInUsePermission": "GeoQuiz verwendet deinen Standort, um deine Position auf der Karte anzuzeigen, nahe Zielpunkte zu finden und Distanzen zu berechnen.",
+          "locationAlwaysAndWhenInUsePermission": "GeoQuiz nutzt deinen Standort auch im Hintergrund, um dich bei der Annäherung an einen Fragepunkt vibrieren zu lassen und dich auf die Frage hinzuweisen."
         }
       ],
       "@maplibre/maplibre-react-native",

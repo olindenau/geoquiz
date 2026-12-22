@@ -9,6 +9,7 @@ import {
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Line, Polygon, Svg } from 'react-native-svg';
 
 import { getCategoryColor } from '../lib/categories';
 import { circlePolygon, toLngLat, zoomForRadius } from '../lib/geo';
@@ -165,12 +166,30 @@ export function QuizMap({
             {heading === null || heading === undefined ? (
               <View style={styles.userLocation} />
             ) : (
-              <Text
+              <Svg
+                width={44}
+                height={44}
+                viewBox="0 0 100 100"
                 accessibilityLabel={`Handyorientierung ${Math.round(heading)} Grad`}
-                style={[styles.headingArrow, { transform: [{ rotate: `${heading}deg` }] }]}
+                style={{ transform: [{ rotate: `${heading}deg` }] }}
               >
-                ▲
-              </Text>
+                <Line
+                  x1="50"
+                  y1="85"
+                  x2="50"
+                  y2="35"
+                  stroke={colors.primaryDark}
+                  strokeWidth="12"
+                  strokeLinecap="round"
+                />
+                <Polygon
+                  points="50,8 74,42 26,42"
+                  fill={colors.primaryDark}
+                  stroke={colors.white}
+                  strokeWidth="4"
+                  strokeLinejoin="round"
+                />
+              </Svg>
             )}
           </View>
         </ViewAnnotation>
@@ -231,12 +250,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderWidth: 4,
     borderColor: colors.white,
-  },
-  headingArrow: {
-    color: colors.primaryDark,
-    fontSize: 40,
-    lineHeight: 44,
-    fontWeight: '900',
   },
   marker: {
     width: 46,
