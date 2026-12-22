@@ -18,12 +18,30 @@ import { useGame } from '../state/GameContext';
 import { useQuestions } from '../state/QuestionContext';
 import { colors } from '../theme';
 
+function formatElapsed(startedAt: number, now: number): string {
+  const totalSeconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+function formatTraveled(meters: number): string {
+  if (meters < 1000) {
+    return `${Math.round(meters)} m`;
+  }
+  return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
 export default function GameScreen() {
   const router = useRouter();
   const [watchAttempt, setWatchAttempt] = useState(0);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [mapView, setMapView] = useState<MapViewMode>('topographic');
   const [heading, setHeading] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const {
     phase,
     origin,
@@ -34,6 +52,8 @@ export default function GameScreen() {
     selectedAnswerIndex,
     correctCount,
     error,
+    startedAt,
+    traveledDistanceMeters,
     startRound,
     endRound,
     updateLocation,
@@ -66,6 +86,14 @@ export default function GameScreen() {
   }, [phase, router]);
 
   useEffect(() => {
+    if (phase !== 'playing') {
+      return;
+    }
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [phase]);
+
+  useEffect(() => {
     if (activePointId && notificationsEnabled) {
       void sendQuestionReachedNotification();
     }
@@ -84,7 +112,7 @@ export default function GameScreen() {
         const nextSubscription = await Location.watchPositionAsync(
           {
             accuracy: Location.Accuracy.Balanced,
-            timeInterval: 2500,
+            timeInterval: 1000,
             distanceInterval: 1,
           },
           (location) => {
@@ -238,6 +266,11 @@ export default function GameScreen() {
         total={points.length}
         onOpenSettings={() => setSettingsVisible(true)}
       />
+      {startedAt && (
+        <Text style={styles.statsText}>
+          Zeit: {formatElapsed(startedAt, now)} · Strecke: {formatTraveled(traveledDistanceMeters)}
+        </Text>
+      )}
       {error && (
         <View style={styles.errorBanner}>
           <Text style={styles.errorText}>{error}</Text>
@@ -305,6 +338,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 18,
     paddingVertical: 12,
+  },
+  statsText: {
+    color: colors.muted,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+    paddingVertical: 4,
   },
   errorBanner: {
     marginHorizontal: 12,

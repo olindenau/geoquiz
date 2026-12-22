@@ -58,6 +58,10 @@ type GameState = {
   isStarting: boolean;
   endReason: RoundEndReason;
   startStep: StartStep | null;
+  /** Timestamp des Spielstarts (für die Gesamtzeit). */
+  startedAt: number | null;
+  /** Zurückgelegte Distanz in Metern während der laufenden Runde. */
+  traveledDistanceMeters: number;
 };
 
 type GameContextValue = GameState & {
@@ -97,6 +101,8 @@ const initialState: GameState = {
   isStarting: false,
   endReason: null,
   startStep: null,
+  startedAt: null,
+  traveledDistanceMeters: 0,
 };
 
 const GameContext = createContext<GameContextValue | undefined>(undefined);
@@ -317,6 +323,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
           activePointId: null,
           selectedAnswerIndex: null,
           correctCount: 0,
+          startedAt: null,
+          traveledDistanceMeters: 0,
           error: null,
           isStarting: false,
           endReason: null,
@@ -365,7 +373,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return previous;
       }
 
-      const withLocation = { ...previous, currentLocation: coordinate, error: null };
+      // Zurückgelegte Distanz aufsummieren; unrealistische GPS-Sprünge filtern.
+      let traveledDistanceMeters = previous.traveledDistanceMeters;
+      if (previous.currentLocation) {
+        const step = haversine(previous.currentLocation, coordinate);
+        if (step > 0 && step < 500) {
+          traveledDistanceMeters += step;
+        }
+      }
+
+      const withLocation = {
+        ...previous,
+        currentLocation: coordinate,
+        traveledDistanceMeters,
+        error: null,
+      };
       if (previous.activePointId !== null || previous.selectedAnswerIndex !== null) {
         return withLocation;
       }
@@ -457,7 +479,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const confirmReview = useCallback(() => {
     setState((previous) =>
-      previous.phase === 'review' ? { ...previous, phase: 'playing' } : previous,
+      previous.phase === 'review'
+        ? { ...previous, phase: 'playing', startedAt: Date.now(), traveledDistanceMeters: 0 }
+        : previous,
     );
   }, []);
 

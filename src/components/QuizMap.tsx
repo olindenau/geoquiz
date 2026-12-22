@@ -80,13 +80,14 @@ export function QuizMap({
     },
     ...points.map((point) => {
       const categoryColor = getCategoryColor(point.question.category);
+      const isWrong = point.answered && point.isCorrect === false;
       return {
         type: 'Feature' as const,
         properties: {
-          color: categoryColor,
+          color: isWrong ? colors.danger : categoryColor,
           fillOpacity: point.answered ? 0.07 : isDark ? 0.24 : 0.15,
-          lineColor: categoryColor,
-          lineOpacity: point.answered ? 0.45 : isDark ? 1 : 0.85,
+          lineColor: isWrong ? colors.danger : categoryColor,
+          lineOpacity: point.answered ? (isWrong ? 0.9 : 0.45) : isDark ? 1 : 0.85,
           lineWidth: point.answered ? 2 : 3,
         },
         geometry: {
@@ -135,15 +136,26 @@ export function QuizMap({
         </GeoJSONSource>
         {points.map((point) => {
           const categoryColor = getCategoryColor(point.question.category);
+          const isCorrect = point.answered && point.isCorrect === true;
+          const isWrong = point.answered && point.isCorrect === false;
           return (
-            <ViewAnnotation key={point.id} lngLat={toLngLat(point.coordinate)}>
+            <ViewAnnotation
+              key={`${point.id}-${point.answered}-${point.isCorrect}`}
+              lngLat={toLngLat(point.coordinate)}
+            >
               <View
                 style={[
                   styles.marker,
-                  point.answered ? styles.markerDone : { backgroundColor: categoryColor },
+                  isCorrect
+                    ? styles.markerDone
+                    : isWrong
+                      ? styles.markerWrong
+                      : { backgroundColor: categoryColor },
                 ]}
               >
-                <Text style={styles.markerText}>{point.answered ? '✓' : '?'}</Text>
+                <Text style={[styles.markerText, isWrong && styles.markerTextWrong]}>
+                  {point.answered ? '✓' : '?'}
+                </Text>
               </View>
             </ViewAnnotation>
           );
@@ -222,8 +234,8 @@ const styles = StyleSheet.create({
   },
   headingArrow: {
     color: colors.primaryDark,
-    fontSize: 32,
-    lineHeight: 36,
+    fontSize: 40,
+    lineHeight: 44,
     fontWeight: '900',
   },
   marker: {
@@ -237,6 +249,14 @@ const styles = StyleSheet.create({
   },
   markerDone: {
     backgroundColor: colors.success,
+  },
+  markerWrong: {
+    backgroundColor: colors.surface,
+    borderColor: colors.danger,
+  },
+  markerTextWrong: {
+    color: colors.danger,
+    textDecorationLine: 'line-through',
   },
   markerText: {
     color: colors.white,
