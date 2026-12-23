@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -88,6 +89,9 @@ export default function StartScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>GeoQuiz</Text>
+        <Text style={styles.versionText}>
+          Version {Constants.expoConfig?.version ?? '1.0.0'}
+        </Text>
         <Text style={styles.description}>
           Laufe zu geheimen Punkten auf der Karte und beantworte an jedem Punkt eine Frage.
         </Text>
@@ -178,6 +182,12 @@ const styles = StyleSheet.create({
     fontSize: 52,
     fontWeight: '900',
     textAlign: 'center',
+  },
+  versionText: {
+    color: colors.muted,
+    fontSize: 14,
+    textAlign: 'center',
+    marginTop: -8,
   },
   description: {
     color: colors.text,
