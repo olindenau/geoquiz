@@ -3,18 +3,15 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Vibration } from 'react-native';
 
+import { haversine, type Coordinate } from './haversine';
 import { sendQuestionReachedNotification } from './notifications';
 
-export const BACKGROUND_GEOFENCE_TASK = 'geoquiz-background-geofence';
+export const BACKGROUND_LOCATION_TASK = 'geoquiz-background-location';
 const ACTIVE_ROUND_KEY = 'geoquiz-active-round-v1';
-
-// Android limitiert Geofences pro App (typisch: 100). Wir setzen nur die
-// nächsten offenen Punkte als Geofences.
-const MAX_GEOFENCES = 50;
 
 export type BackgroundRoundPoint = {
   id: string;
-  coordinate: { latitude: number; longitude: number };
+  coordinate: Coordinate;
   answered: boolean;
 };
 
@@ -23,34 +20,31 @@ export type ActiveBackgroundRound = {
   questionRadiusMeters: number;
 };
 
-if (!TaskManager.isTaskDefined(BACKGROUND_GEOFENCE_TASK)) {
-  TaskManager.defineTask(BACKGROUND_GEOFENCE_TASK, async ({ data, error }) => {
+if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
+  TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
     if (error || !data) {
       return;
     }
-    const { eventType, region } = data as {
-      eventType?: number;
-      region?: {
-        identifier: string;
-        latitude: number;
-        longitude: number;
-        radius: number;
-      };
-    };
-    // eventType: 0 = Enter, 1 = Exit, 2 = Dwell
-    if (eventType !== 0 || !region) {
+    const { locations } = data as { locations?: Location.LocationObject[] };
+    const location = locations?.[0];
+    if (!location) {
       return;
     }
+    const coordinate: Coordinate = {
+      latitude: location.coords.latitude,
+      longitude: location.coords.longitude,
+    };
     try {
       const raw = await AsyncStorage.getItem(ACTIVE_ROUND_KEY);
       if (!raw) {
         return;
       }
       const round = JSON.parse(raw) as ActiveBackgroundRound;
-      const point = round.points.find(
-        (p) => p.id === region.identifier && !p.answered,
-      );
-      if (point) {
+      const nearest = round.points
+        .filter((point) => !point.answered)
+        .map((point) => ({ point, distance: haversine(coordinate, point.coordinate) }))
+        .sort((a, b) => a.distance - b.distance)[0];
+      if (nearest && nearest.distance <= round.questionRadiusMeters) {
         Vibration.vibrate();
         await sendQuestionReachedNotification();
       }
@@ -60,32 +54,22 @@ if (!TaskManager.isTaskDefined(BACKGROUND_GEOFENCE_TASK)) {
   });
 }
 
-/** Erstellt Geofence-Regionen für die nächsten offenen Punkte. */
-async function setupGeofences(round: ActiveBackgroundRound): Promise<void> {
-  const openPoints = round.points
-    .filter((p) => !p.answered)
-    .slice(0, MAX_GEOFENCES);
-
-  const regions = openPoints.map((point) => ({
-    identifier: point.id,
-    latitude: point.coordinate.latitude,
-    longitude: point.coordinate.longitude,
-    radius: round.questionRadiusMeters,
-    notifyOnEnter: true,
-    notifyOnExit: false,
-    notifyOnDwell: false,
-  }));
-
-  if (regions.length === 0) {
-    return;
-  }
-
-  await Location.startGeofencingAsync(BACKGROUND_GEOFENCE_TASK, regions);
-}
-
-/** Speichert die Runde und startet die Hintergrund-Geofences. */
+/** Speichert die Runde und startet die Hintergrund-Standortupdates.
+ *  Läuft als Foreground-Service auf Android (mit Notification). */
 export async function startBackgroundRound(round: ActiveBackgroundRound): Promise<boolean> {
   await AsyncStorage.setItem(ACTIVE_ROUND_KEY, JSON.stringify(round));
+
+  // Foreground-Permission zuerst
+  let { status: fgStatus } = await Location.getForegroundPermissionsAsync();
+  if (fgStatus !== 'granted') {
+    const requested = await Location.requestForegroundPermissionsAsync();
+    fgStatus = requested.status;
+  }
+  if (fgStatus !== 'granted') {
+    return false;
+  }
+
+  // Dann Background-Permission
   let { status } = await Location.getBackgroundPermissionsAsync();
   if (status !== 'granted') {
     const requested = await Location.requestBackgroundPermissionsAsync();
@@ -94,29 +78,27 @@ export async function startBackgroundRound(round: ActiveBackgroundRound): Promis
   if (status !== 'granted') {
     return false;
   }
-  await setupGeofences(round);
+
+  // Startet Location-Updates als Foreground-Service auf Android
+  await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
+    accuracy: Location.Accuracy.High,
+    timeInterval: 3000,
+    distanceInterval: 2,
+  });
   return true;
 }
 
-/** Hält die gespeicherte Runde (insb. beantwortete Punkte) aktuell.
- *  Aktualisiert auch die Geofences, damit beantwortete Punkte entfernt werden. */
+/** Hält die gespeicherte Runde (insb. beantwortete Punkte) aktuell. */
 export async function updateBackgroundRound(round: ActiveBackgroundRound): Promise<void> {
   await AsyncStorage.setItem(ACTIVE_ROUND_KEY, JSON.stringify(round));
-  // Geofences neu setzen (entfernt beantwortete Punkte)
-  try {
-    await Location.stopGeofencingAsync(BACKGROUND_GEOFENCE_TASK);
-  } catch {
-    // Keine aktiven Geofences
-  }
-  await setupGeofences(round);
 }
 
-/** Stoppt die Hintergrund-Geofences und entfernt die gespeicherte Runde. */
+/** Stoppt die Hintergrundupdates und entfernt die gespeicherte Runde. */
 export async function stopBackgroundRound(): Promise<void> {
   try {
-    await Location.stopGeofencingAsync(BACKGROUND_GEOFENCE_TASK);
+    await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
   } catch {
-    // Keine aktiven Geofences – nichts zu tun.
+    // Keine aktiven Updates – nichts zu tun.
   }
   await AsyncStorage.removeItem(ACTIVE_ROUND_KEY);
 }
