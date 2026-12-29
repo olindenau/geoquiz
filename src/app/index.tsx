@@ -161,6 +161,11 @@ export default function StartScreen() {
           onPress={() => router.push('/questions')}
           disabled={!isLoaded}
         />
+        <PrimaryButton
+          label="Hintergrund-Logs (Diagnose)"
+          variant="secondary"
+          onPress={() => router.push('/logs')}
+        />
       </ScrollView>
     </SafeAreaView>
   );

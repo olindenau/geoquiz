@@ -8,6 +8,8 @@ import { sendQuestionReachedNotification } from './notifications';
 
 export const BACKGROUND_LOCATION_TASK = 'geoquiz-background-location';
 const ACTIVE_ROUND_KEY = 'geoquiz-active-round-v1';
+const LOG_KEY = 'geoquiz-background-log-v1';
+const MAX_LOG_ENTRIES = 100;
 
 export type BackgroundRoundPoint = {
   id: string;
@@ -20,9 +22,46 @@ export type ActiveBackgroundRound = {
   questionRadiusMeters: number;
 };
 
+/** Speichert einen Log-Eintrag für die Diagnose. */
+export async function appendLog(message: string): Promise<void> {
+  try {
+    const timestamp = new Date().toISOString();
+    const entry = `${timestamp} [${AppState.currentState}] ${message}`;
+    const raw = await AsyncStorage.getItem(LOG_KEY);
+    const logs: string[] = raw ? JSON.parse(raw) : [];
+    logs.push(entry);
+    if (logs.length > MAX_LOG_ENTRIES) {
+      logs.splice(0, logs.length - MAX_LOG_ENTRIES);
+    }
+    await AsyncStorage.setItem(LOG_KEY, JSON.stringify(logs));
+  } catch {
+    // Logging darf die App nicht stören.
+  }
+}
+
+/** Liest die gespeicherten Logs aus. */
+export async function readLogs(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(LOG_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Löscht die gespeicherten Logs. */
+export async function clearLogs(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(LOG_KEY);
+  } catch {
+    // Ignorieren.
+  }
+}
+
 if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
   TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
     if (error || !data) {
+      await appendLog(`Task-Fehler: ${error?.message ?? 'keine Daten'}`);
       return;
     }
     const { locations } = data as { locations?: Location.LocationObject[] };
@@ -34,9 +73,13 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
       latitude: location.coords.latitude,
       longitude: location.coords.longitude,
     };
+    await appendLog(
+      `Location-Update: ${coordinate.latitude.toFixed(5)}, ${coordinate.longitude.toFixed(5)}`,
+    );
     try {
       const raw = await AsyncStorage.getItem(ACTIVE_ROUND_KEY);
       if (!raw) {
+        await appendLog('Keine aktive Runde gefunden.');
         return;
       }
       const round = JSON.parse(raw) as ActiveBackgroundRound;
@@ -44,16 +87,27 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
         .filter((point) => !point.answered)
         .map((point) => ({ point, distance: haversine(coordinate, point.coordinate) }))
         .sort((a, b) => a.distance - b.distance)[0];
+      if (nearest) {
+        await appendLog(
+          `Nächster Punkt: ${nearest.point.id}, Distanz: ${nearest.distance.toFixed(1)}m`,
+        );
+      }
       if (nearest && nearest.distance <= round.questionRadiusMeters) {
+        await appendLog('Fragepunkt erreicht! Vibriere...');
         Vibration.vibrate();
         // Nur Notification senden wenn App im Hintergrund ist.
         // Im Vordergrund sendet game.tsx die Notification.
         if (AppState.currentState !== 'active') {
+          await appendLog('App im Hintergrund, sende Notification.');
           await sendQuestionReachedNotification();
+        } else {
+          await appendLog('App im Vordergrund, game.tsx sendet Notification.');
         }
       }
-    } catch {
-      // Fehler im Hintergrund dürfen den Task nicht zum Absturz bringen.
+    } catch (logError) {
+      await appendLog(
+        `Fehler im Task: ${logError instanceof Error ? logError.message : 'unbekannt'}`,
+      );
     }
   });
 }
@@ -62,6 +116,7 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
  *  Läuft als Foreground-Service auf Android (mit Notification). */
 export async function startBackgroundRound(round: ActiveBackgroundRound): Promise<boolean> {
   await AsyncStorage.setItem(ACTIVE_ROUND_KEY, JSON.stringify(round));
+  await appendLog('startBackgroundRound aufgerufen.');
 
   // Foreground-Permission zuerst
   let { status: fgStatus } = await Location.getForegroundPermissionsAsync();
@@ -69,7 +124,9 @@ export async function startBackgroundRound(round: ActiveBackgroundRound): Promis
     const requested = await Location.requestForegroundPermissionsAsync();
     fgStatus = requested.status;
   }
+  await appendLog(`Foreground-Permission: ${fgStatus}`);
   if (fgStatus !== 'granted') {
+    await appendLog('FEHLER: Foreground-Permission nicht erteilt!');
     return false;
   }
 
@@ -79,7 +136,9 @@ export async function startBackgroundRound(round: ActiveBackgroundRound): Promis
     const requested = await Location.requestBackgroundPermissionsAsync();
     status = requested.status;
   }
+  await appendLog(`Background-Permission: ${status}`);
   if (status !== 'granted') {
+    await appendLog('FEHLER: Background-Permission nicht erteilt!');
     return false;
   }
 
@@ -89,6 +148,7 @@ export async function startBackgroundRound(round: ActiveBackgroundRound): Promis
     timeInterval: 3000,
     distanceInterval: 2,
   });
+  await appendLog('Location-Updates gestartet.');
   return true;
 }
 
@@ -99,6 +159,7 @@ export async function updateBackgroundRound(round: ActiveBackgroundRound): Promi
 
 /** Stoppt die Hintergrundupdates und entfernt die gespeicherte Runde. */
 export async function stopBackgroundRound(): Promise<void> {
+  await appendLog('stopBackgroundRound aufgerufen.');
   try {
     await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
   } catch {
