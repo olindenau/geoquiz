@@ -3,7 +3,7 @@
     "name": "GeoQuiz",
     "slug": "geoquiz-mvp",
     "scheme": "geoquiz",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -37,7 +37,10 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "GeoQuiz verwendet deinen Standort, um deine Position auf der Karte anzuzeigen, nahe Zielpunkte zu finden und Distanzen zu berechnen.",
-          "locationAlwaysAndWhenInUsePermission": "GeoQuiz nutzt deinen Standort auch im Hintergrund, um dich bei der Annäherung an einen Fragepunkt vibrieren zu lassen und dich auf die Frage hinzuweisen."
+          "locationAlwaysAndWhenInUsePermission": "GeoQuiz nutzt deinen Standort auch im Hintergrund, um dich bei der Annäherung an einen Fragepunkt vibrieren zu lassen und dich auf die Frage hinzuweisen.",
+          "isAndroidForegroundServiceEnabled": true,
+          "notificationTitle": "GeoQuiz läuft im Hintergrund",
+          "notificationBody": "GeoQuiz verwendet deinen Standort, um dich bei Fragepunkten zu unterstützen."
         }
       ],
       "@maplibre/maplibre-react-native",
