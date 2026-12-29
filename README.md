@@ -1,212 +1,183 @@
-# GeoQuiz MVP
+# GeoQuiz
 
 GeoQuiz ist eine Outdoor-Quiz-App mit Expo, React Native und TypeScript. Die App ist für
 Sonntagsschulkinder etwa im Alter von 8–10 Jahren und für Erwachsene gedacht, die beim
 Spazieren eine kleine Herausforderung suchen.
 
+**Aktuelle Version: 1.3.1**
+
+## Spielvarianten
+
+GeoQuiz bietet drei Spielvarianten, erreichbar über den Button **„Weitere Spielvarianten"** auf der Startseite:
+
+### Klassisches Quiz (Standard)
+
+Laufe zu zufällig platzierten Fragepunkten innerhalb des Spielfeld-Radius. Die Anzahl der
+Fragen, der Spielfeld-Radius und der Fragenradius sind konfigurierbar.
+
+### Spaziergeh-Quiz
+
+Markiere eine Wegstrecke direkt auf der Karte. Fragepunkte werden gleichmäßig entlang der
+Strecke platziert. Der aktuelle Standort wird automatisch als Ausgangspunkt gesetzt.
+
+### Fortlaufendes Quiz
+
+Alle **x Meter** kommt eine neue Frage. Das Spiel endet, wenn du es manuell über das Menü
+beendest. Ideal für lange Spaziergänge ohne feste Punkteanzahl.
+
 ## Spielprinzip
 
-Auf dem Startbildschirm können Spielfeld-Radius, Fragepunkte und Fragenradius angegeben werden.
-Standard sind 1200 Meter Spielfeld-Radius, 5 Fragepunkte und 30 Meter Fragenradius; für kurze
-Tests sind auch kleinere Werte möglich. Die Startseite zeigt an, wie viele Fragen für die
-gewählte Fragensprache und die aktiven Kategorien insgesamt verfügbar sind. Die gewählte
-Anzahl der Fragepunkte darf diese verfügbare Fragenzahl nicht überschreiten. Die Felder haben
-gleich große Eingabebereiche und verwenden dasselbe Systemfont-Layout.
+Auf dem Startbildschirm kannst du:
 
-Die Runde startet entweder um der aktuellen GPS-Position oder um einem selbst auf der Karte
-gewählten Startpunkt. Dazu auf „Startpunkt auf Karte wählen“ tippen, einen Punkt auf der Karte
-antippen und „Hier starten“ wählen. Der blaue Kreis zeigt den gewählten Spielfeldradius.
+- **Schwierigkeitsgrad filtern:** Leicht, Mittel oder Schwer (mehrfach auswählbar)
+- Spielfeld-Radius (50–5000 m, Standard 1200 m)
+- Anzahl der Fragepunkte (1 bis verfügbare Fragen, Standard 5)
+- Fragenradius (10–200 m, Standard 30 m)
 
-Um den Startpunkt werden zufällige Zielpunkte erzeugt. Auf der Karte sind der eigene Standort,
-die Zielpunkte, der Spielfeldkreis und farbige Kreise um die Fragepunkte sichtbar. Jede
-Fragekategorie hat eine eigene Farbe. Sobald der Spieler weniger als den konfigurierten
-Fragenradius an einen noch offenen Punkt herantritt, öffnet sich eine Multiple-Choice-Frage
-mit vier großen Antworten. Nach der Antwort erscheinen sofort Rückmeldung und – bei
-Bibelfragen – die Bibelstelle. Eine richtige Antwort gibt einen Punkt.
+Die Startseite zeigt an, wie viele Fragen für die gewählte Fragensprache, aktionellen
+Kategorien und Schwierigkeitsgrade verfügbar sind.
 
-Die Positionsmarkierung zeigt einen Punkt oder, sofern der Kompass verfügbar ist, einen Pfeil
-in Handyorientierung. Standortupdates und Kompassupdates laufen nur im Vordergrund.
+Die Runde startet um der aktuellen GPS-Position. Um den Startpunkt werden zufällige
+Zielpunkte erzeugt. Auf der Karte sind der eigene Standort, die Zielpunkte, der
+Spielfeldkreis und farbige Kreise um die Fragepunkte sichtbar. Jede Fragekategorie hat
+eine eigene Farbe.
 
-## Menü und Spielende
+Sobald der Spieler weniger als den konfigurierten Fragenradius an einen noch offenen Punkt
+herantritt, öffnet sich eine Multiple-Choice-Frage mit vier großen Antworten. Nach der
+Antwort erscheinen sofort Rückmeldung und – bei Bibelfragen – die Bibelstelle. Eine
+richige Antwort gibt einen Punkt.
 
-Der Menübutton während des Spiels bietet:
+Die Positionsmarkierung zeigt einen Pfeil in Handyorientierung (Variante C als SVG), sofern
+der Kompass verfügbar ist.
 
-- **Kartenansicht:** Topografisch oder Straßenkarte. Der Wechsel erfolgt sofort und startet
-  die aktuelle Runde nicht neu; Punkte und Punktestand bleiben erhalten.
-- **Neue Runde:** Übernimmt geänderte Radius- und Fragenradius-Werte sowie die aktuelle
-  Kategorieauswahl und startet eine neue Runde um den aktuellen Standort. Der bisherige
-  Spielstand wird zurückgesetzt.
-- **Fragen & Kategorien:** Öffnet die lokale Fragenverwaltung.
-- **Spiel beenden:** Beendet die Runde nach einer Sicherheitsabfrage und zeigt auch bei
-  teilweisem Fortschritt das Ergebnis an.
+## Statistik während des Spiels
 
-Nach der letzten beantworteten Frage erscheint automatisch der Abschlussbildschirm mit
-„Neue Runde“.
+Im Spiel werden angezeigt:
+
+- **Gesamtzeit** seit Rundenstart
+- **Zurückgelegte Distanz** (GPS-Sprünge >500 m werden gefiltert)
+- **Richtige Antworten** / Gesamt
+
+## Hintergrund-Betrieb
+
+GeoQuiz läuft auch im Hintergrund dank **Foreground-Service**:
+
+- **Dauerhafte Notification:** „GeoQuiz läuft im Hintergrund" zeigt an, dass die App aktiv ist
+- **Automatische Erkennung:** Bei Annäherung an einen Fragepunkt vibriert das Handy und
+  eine lokale Benachrichtigung erscheint – auch bei **gesperrtem Bildschirm**
+- **Distanz-Tracking:** Die zurückgelegte Strecke wird auch im Hintergrund gezählt
+
+**Voraussetzungen:**
+- Standort-Berechtigung auf **„Immer erlauben"** gestellt
+- Battery-Optimierung für GeoQuiz **deaktiviert** (Android-Einstellungen)
+
+## Visuelles Feedback
+
+- **Richtig beantwortet:** Grüner Marker mit ✓
+- **Falsch beantwortet:** Rot umrandeter Marker mit durchgestrichenem ✓ plus roter Kreis
+- Die Marker aktualisieren sich sofort nach der Antwort
+
+## Vorschaukarte
+
+Nach Setzen aller Punkte öffnet sich eine **Vorschaukarte**, in der du jeden Punkt per
+Drag & Drop verschieben kannst. So lassen sich Punkte im Wasser oder an ungünstigen
+Positionen korrigieren. Erst mit **„Runde starten"** beginnt das Spiel.
+
+## Ergebnis-Seite
+
+Nach Spielende erscheint eine Zusammenfassung mit:
+
+- Richtige Antworten / Gesamt
+- Beantwortete Fragen
+- Option zum Starten einer neuen Runde
 
 ## Fragen, Kategorien und Sprachen
 
-Der Bereich **Fragen & Kategorien** ist über den Startbildschirm oder das Spielmenü erreichbar.
-Dort können:
+Der Bereich **Fragen & Kategorien** ist über die Startseite erreichbar. Dort können:
 
-- die Fragensprache per ISO-Sprachkürzel (zum Beispiel `de` oder `en`) ausgewählt werden,
-- mehrere Kategorien gleichzeitig für kommende Runden ein- oder abgewählt werden,
-- eigene Fragen manuell hinzugefügt werden,
-- eigene Kategorien nach einer Sicherheitsabfrage gelöscht werden,
-- JSON- oder CSV-Dateien importiert werden.
+- die Fragensprache per ISO-Sprachkürzel (z. B. `de` oder `en`) ausgewählt werden
+- mehrere Kategorien gleichzeitig ein- oder abgewählt werden
+- eigene Fragen manuell hinzugefügt werden
+- eigene Kategorien gelöscht werden
+- JSON- oder CSV-Dateien importiert werden
 
-Eine Kategorie-Kachel („Fragen ansehen →“) öffnet eine eigene Seite mit allen Fragen dieser
-Kategorie. Dort können Fragen aufgeklappt werden, um Antworten und Bibelstellen in Ruhe
-anzusehen. Auf dieser Seite lassen sich Fragen auch einzeln ein- oder abwählen; eigene Fragen
-können hier nach einer Sicherheitsabfrage bearbeitet oder gelöscht werden.
+### Schwierigkeitsgrade
 
-Die mit der App gelieferten Basisfragen können **nicht gelöscht oder verändert** werden; sie
-können nur einzeln oder als Kategorie abgewählt werden. Eigene Fragen und Kategorien werden
-lokal mit AsyncStorage auf dem Gerät gespeichert. Es gibt kein Backend und keine Synchronisation.
+Jede Frage hat einen Schwierigkeitsgrad:
+- **1 = Leicht**
+- **2 = Mittel** (Standard für Fragen ohne Angabe)
+- **3 = Schwer**
 
-Während einer laufenden Runde sind Import, Bearbeiten und Löschen gesperrt. Das verhindert, dass
-eine aktive Runde durch nachträglich geänderte Daten beeinflusst wird.
-
-### Fragenanzahl pro Runde
-
-Für eine Runde werden nur Fragen der gewählten Fragensprache und aktiven Kategorien verwendet.
-Kategorien ohne Fragen in dieser Sprache werden nicht mitgezählt. Die Startseite zeigt die
-Summe der verfügbaren Fragen an; die gewünschte Anzahl der Fragepunkte kann frei gewählt
-werden, darf aber diese verfügbare Fragenzahl nicht überschreiten. Die Fragen werden gleichmäßig
-auf die verfügbaren Kategorien verteilt und innerhalb der Kategorien gemischt. Beispielsweise
-können bei zwei verfügbaren Kategorien und 200 Fragen in „Altes Testament“ bis zu 200
-Fragepunkte gewählt werden.
+Die eingebauten Bible-Quiz-Fragen haben bereits Schwierigkeitsgrade. Du kannst auf der
+Startseite filtern, welche Grade in der Runde verwendet werden.
 
 ### Manuelle Fragen
 
-Im Formular werden Frage, Kategorie, Sprachkürzel, vier Antworten, die richtige Antwort (A–D)
-und optional eine Bibelstelle erfasst. Nichtbibelsche Themen können die Bibelstelle leer
-lassen.
+Im Formular werden Frage, Kategorie, Sprachkürzel, Schwierigkeitsgrad, vier Antworten,
+die richtige Antwort (A–D) und optional eine Bibelstelle erfasst.
 
-### JSON-Import
+### JSON/CSV-Import
 
-Eine JSON-Datei enthält entweder ein Array von Fragen oder ein Objekt mit einem `questions`-Array:
+Die App unterstützt JSON und CSV für den Import. Eine **Prompt-Vorlage** für LLM-generierte
+Fragen und eine **Import/Export-Vorlage** sind auf der Fragen-Seite verfügbar – zum
+Kopieren markieren und verwenden.
 
-```json
-[
-  {
-    "id": "eigene-id-1",
-    "question": "Wer baute die Arche?",
-    "answers": ["Noah", "Abraham", "Mose", "David"],
-    "correctIndex": 0,
-    "bibleRef": "1. Mose 6–9",
-    "category": "Altes Testament",
-    "language": "de"
-  }
-]
-```
+### Prompt-Vorlagen
 
-Pflichtfelder sind `question`, `answers`, `correctIndex`, `category` und `language`.
-`id` und `bibleRef` sind optional. `answers` muss genau vier nichtleere Strings enthalten;
-`correctIndex` ist nullbasiert: `0` = A, `1` = B, `2` = C, `3` = D. Importierte Fragen werden
-als eigene, lokal speicherbare Fragen übernommen.
+Auf der Seite **Fragen & Kategorien** findest du zwei kopierbare Textblöcke:
 
-### CSV-Import
+1. **LLM-Prompt:** Format für die Erstellung von Fragen via LLM (JSON mit difficulty-Feld)
+2. **Import/Export-Prompt:** Format für JSON/CSV-Import und -Export
 
-Die Kopfzeile muss diese Felder enthalten:
+## Karten
 
-```text
-question,answers,correctIndex,category,language
-```
-
-Optional sind `id` und `bibleRef`. Mehrere Antworten in `answers` werden mit `|` getrennt:
-
-```csv
-question,answers,correctIndex,category,language,bibleRef
-"Wer baute ""die"" Arche?",Noah|Abraham|Mose|David,0,Altes Testament,de,1. Mose 6–9
-```
-
-Alternativ können die Spalten `answerA`, `answerB`, `answerC` und `answerD` statt `answers`
-verwendet werden. Komma, Semikolon oder Tabulator als Trennzeichen werden erkannt;
-Anführungszeichen und Zeilenumbrüche in Feldern werden unterstützt. Ungültige Einträge werden
-mit Zeilennummer übersprungen und nach dem Import angezeigt.
-
-Die 200 deutschen Fragen aus dem lokalen Bible-Quiz-Projekt stehen in
-[`src/data/bibleQuizQuestions.ts`](src/data/bibleQuizQuestions.ts) und sind der Kategorie
-„Altes Testament“ zugeordnet. Die Antwortpositionen wurden deterministisch verteilt, damit nicht
-durchgehend Antwort A richtig ist. [`src/data/questions.ts`](src/data/questions.ts) kombiniert sie
-mit der vorhandenen Beispielfrage zum Neuen Testament.
-
-## Karten und attributionen
-
-Die App verwendet **MapLibre** (`@maplibre/maplibre-react-native`) als Karten-Engine – ganz ohne
-Google- oder Apple-nativen Karten und ohne Google-API-Key. Die Kacheln werden als Raster-Quelle
-eingebunden. Es gibt bewusst keine Satellitenansicht ohne einen geeigneten, gegebenenfalls
-kostenpflichtigen Provider.
+Die App verwendet **MapLibre** (`@maplibre/maplibre-react-native`) als Karten-Engine – ohne
+Google- oder Apple-nativen Karten und ohne Google-API-Key.
 
 - **Topografisch:** OpenTopoMap-Kacheln
-  `https://tile.opentopomap.org/{z}/{x}/{y}.png`.
-- **Straßenkarte:** CyclOSM-Kacheln von OpenStreetMap France
-  `https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png`.
+- **Straßenkarte:** CyclOSM-Kacheln
 
-Die erforderlichen Quellenangaben werden sichtbar auf der Karte eingeblendet:
+Der Kartenwechsel (Topografisch/CyclOSM) ist im Spielmenü verfügbar. Die required
+Quellenangaben werden sichtbar auf der Karte eingeblendet.
 
-- Topografisch: © OpenStreetMap-Mitwirkende, SRTM und © OpenTopoMap (CC-BY-SA)
-- Straßenkarte: © OpenStreetMap-Mitwirkende sowie © CyclOSM / OSM France
+**Wichtig:** MapLibre ist ein natives Modul – die App läuft **nicht in Expo Go**, sondern nur
+in Development-/Preview-Builds.
 
-OpenStreetMap-/OpenTopoMap-/CyclOSM-Daten und -Darstellungen unterliegen ihren jeweiligen
-Lizenz- und Nutzungsbedingungen. Massendownloads sind nicht erlaubt. Alle Karten benötigen
-Internet. Da MapLibre ein natives Modul ist, läuft die App **nicht in Expo Go**, sondern nur in
-Development-/Preview-Builds.
+## OTA-Updates
 
-## Punkte setzen und Vorschau
+GeoQuiz verwendet **expo-updates** für Over-the-Air-Updates:
 
-Nach Startpunkt und Fragenauswahl werden die Fragepunkte direkt zufällig innerhalb des
-Spielfelds erzeugt (mit Mindestabständen; bei kleinen Radien werden die Abstände angepasst).
-Es findet **keine Online-Geoprüfung** mehr statt – der Start funktioniert daher auch ohne
-Internet für die Punktbildung und ohne Time-out-Probleme bei großen Runden.
+- JS-Änderungen werden per OTA ausgerollt (kein neues Build nötig)
+- Native Änderungen (Permissions, Dependencies) brauchen ein neues Build
+- **Channel:** `preview` (für Preview-Builds)
+- **Runtime-Version:** `appVersion` Policy (OTA funktioniert bei gleicher App-Version)
 
-Anschließend öffnet sich eine **Vorschaukarte** („Punkte überprüfen“), in der du jeden Punkt
-per Drag & Drop verschieben kannst. So lassen sich Punkte im Wasser oder an ungünstigen
-Positionen an Land verschieben. Die Verschiebung wird direkt übernommen. Erst mit
-„Runde starten“ beginnt das Spiel; „Abbrechen“ beendet den Start.
+**Versionierung:** Die App-Version wird bei jedem Release erhöht und auf der Startseite
+angezeigt. So siehst du immer, welche Version installiert ist.
 
-**Wichtige Einschränkung:** Da keine geometrische Prüfung mehr stattfindet, liegt ein Punkt
-auch im Wasser, auf privatem Grund oder außerhalb des Startlands. Die Vorschau ist daher der
-zentrale Korrekturschritt. Eine Wegführung und Erreichbarkeitsprüfung ist nicht Teil des MVP.
+## Diagnose
 
-Der Rundenstart zeigt den aktuellen Schritt an; hängende Standortanfragen haben eigene
-Time-outs. Startfehler erscheinen zusätzlich als Alarm und als sichtbarer Hinweis. Ein
-manuell gewählter Startpunkt kann auch starten, wenn aktuell kein GPS-Fix verfügbar ist;
-die Standortupdates werden während des Spiels weiterhin versucht.
+Bei Problemen mit dem Hintergrund-Betrieb kannst du die **Diagnose-Logs** aufrufen:
 
-## Spaziergeh-Quiz
-
-Über den Button **Spaziergeh-Quiz** auf der Startseite markierst du eine Wegstrecke direkt auf der
-Karte: Tippe nacheinander auf die Karte, um Wegpunkte zu setzen (die Strecke wird als Linie
-angezeigt). Der **aktuelle Standort ist der Ausgangspunkt** der Strecke und wird beim Öffnen
-automatisch als erster Wegpunkt gesetzt; über den Button „Aktuellen Standort verwenden“ kannst du
-die Karte jederzeit auf deine Position zoomen. Mit „Alle Wegpunkte gesetzt" öffnest du das Formular, in dem du die **Anzahl der
-Fragen** und den **Umkreis (Fragenradius)** angibst. Die Fragepunkte werden dann gleichmäßig
-entlang der Strecke platziert – die Strecke wird in gleich lange Abschnitte geteilt und pro
-Abschnitt wird die Frage in seiner Mitte gesetzt. Danach folgt wie bei der normalen Runde die
-Vorschaukarte zum Korrigieren per Drag & Drop.
-
-## Benachrichtigungen
-
-Über den Schalter **Benachrichtigung bei Fragepunkt** auf der Startseite und im Spielmenü kannst
-du lokale Benachrichtigungen ein- oder ausschalten. Beim Erreichen eines Fragepunkts erscheint
-dann eine Benachrichtigung. Die Einstellung wird lokal gespeichert. Für die zuverlässige
-Funktion in Expo Go ist ein **Development Build** nötig; ohne Berechtigung oder ohne
-Unterstützung zeigt die App einen Hinweis statt abzustürzen.
+1. Button **„Hintergrund-Logs (Diagnose)"** auf der Startseite antippen
+2. Logs zeigen Location-Updates, AppState, Distanz-Berechnungen und Fehler
+3. Logs können aktualisiert oder gelöscht werden
 
 ## Technik
 
 - Expo SDK 58 mit TypeScript und Expo Router
 - `@maplibre/maplibre-react-native` (MapLibre) mit OpenTopoMap- und CyclOSM-Raster-Kacheln
-- `expo-location` für Vordergrund-Position und `watchHeadingAsync` für den Kompass
+- `expo-location` für Vordergrund- und Hintergrund-Position (Foreground-Service)
+- `expo-task-manager` für Hintergrund-Tasks
+- `expo-notifications` für lokale Benachrichtigungen
+- `expo-updates` für OTA-Updates
+- `react-native-svg` für den Richtungs-Pfeil
 - React Context für Spielstand und Fragenverwaltung
-- AsyncStorage für eigene Fragen, Abwahlen und Spracheinstellungen
-- `expo-document-picker` und `expo-file-system` für JSON/CSV-Import
+- AsyncStorage für eigene Fragen, Einstellungen und Logs
 
 ## Setup
 
-Voraussetzungen: Node.js und npm. Da die App MapLibre nutzt (nicht in Expo Go enthalten), wird
-zur Installation ein **Development-/Preview-Build** über EAS verwendet:
+Voraussetzungen: Node.js und npm.
 
 ```bash
 npm install
@@ -214,39 +185,44 @@ npx eas-cli build --platform android --profile preview
 ```
 
 Die fertige APK kann von der EAS-Build-Seite geladen und auf dem Handy installiert werden.
-Für die Entwicklung mit Log-Übertragung auf den Computer startet man den Metro-Bundler:
+
+Für die Entwicklung mit Log-Übertragung:
 
 ```bash
 npx expo start
 ```
 
-Und verbindet die Dev-App über WLAN damit (Handy und Computer müssen im selben WLAN sein).
-
 ## Konfiguration
 
-Vor jeder Runde können im Startbildschirm beziehungsweise im Menü alle Werte geändert werden:
+Die wichtigsten Konstanten stehen in [`src/lib/round.ts`](src/lib/round.ts).
 
-- Spielfeld-Radius: 50–5000 Meter, Standard 1200 Meter
-- Fragepunkte: 1 bis zur Anzahl der verfügbaren Fragen für Sprache und aktive Kategorien, Standard 5
-- Fragenradius: 10–200 Meter, Standard 30 Meter
-- Der Fragenradius muss mindestens 10 Meter kleiner als der Spielfeld-Radius sein.
-
-Die wichtigsten Konstanten stehen in [`src/lib/round.ts`](src/lib/round.ts). Standortupdates
-werden in [`src/app/game.tsx`](src/app/game.tsx) mit `timeInterval: 2500` und
-`distanceInterval: 1` konfiguriert. Bei einer GPS-Genauigkeit von mehr als dem konfigurierten
-Fragenradius wird keine Frage ausgelöst.
+Hintergrund-Location wird in [`src/lib/backgroundLocation.ts`](src/lib/backgroundLocation.ts)
+konfiguriert:
+- Accuracy: `High`
+- timeInterval: 3000 ms
+- distanceInterval: 2 m
 
 ## Projektstruktur
 
 ```text
 src/
-  app/                     Expo-Router-Screens: Start, Karte, Ergebnis, Fragen, Kategorie, Startpunkt
-  components/              Karte, Formular, Score, Buttons, Dialoge und Einstellungen
-  data/questions.ts        Kombinierte Beispielfragen
-  data/bibleQuizQuestions.ts 200 importierte Fragen aus dem Bible-Quiz
-  lib/                     Haversine, Rundenerzeugung, Auswahl, Import, Geoprüfung
-  state/                   React-Context für Spiel und lokale Fragenverwaltung
-tests/                     Logiktests für Import, Kategorien und Geoklassifikation
+  app/                     Expo-Router-Screens
+    index.tsx              Startseite (mit difficulty-Filter, Versionsanzeige)
+    modes.tsx              Spielvarianten-Übersicht
+    continuous.tsx         Fortlaufendes Quiz (Setup)
+    game.tsx               Spiel-Screen
+    walk.tsx               Spaziergeh-Quiz
+    review.tsx             Vorschaukarte
+    summary.tsx            Ergebnis-Seite
+    questions.tsx          Fragenverwaltung (mit Prompt-Vorlagen)
+    logs.tsx               Diagnose-Logs
+    category.tsx           Kategorie-Detailseite
+    location-picker.tsx    Startpunkt-Wähler
+  components/              Karte, Formular, Buttons, Dialoge
+  data/                    Fragen (Bible-Quiz + Beispiels)
+  lib/                     Haversine, Rundenerzeugung, Hintergrund-Location, Import
+  state/                   React-Context für Spiel und Fragen
+tests/                     Logiktests
 ```
 
 ## Qualitätsprüfungen
@@ -255,31 +231,19 @@ tests/                     Logiktests für Import, Kategorien und Geoklassifikat
 npm test
 npm run typecheck
 npm run lint
-npx expo-doctor
-```
-
-Ein Android-Bundle lässt sich zusätzlich so prüfen:
-
-```bash
 npx expo export --platform android
 ```
 
-## Builds und Einschränkungen
+## Builds
 
-- Die App nutzt MapLibre und läuft **nicht in Expo Go**; für Installation und Entwicklung ist ein
-  Development-/Preview-Build über EAS nötig (siehe Setup).
-- Native Einstellungen aus `app.json` werden nur in eigenen Builds angewendet. Vor der
-  Standortanfrage zeigt die App zusätzlich eine eigene Erklärung an.
-- Kartenkacheln und Standortupdates brauchen eine aktive Internetverbindung für die Kartendarstellung.
-  Offline-Karten sind nicht enthalten. Die Punkte werden lokal erzeugt und benötigen kein Internet.
-- Lokale Benachrichtigungen bei Fragepunkten werden in Expo Go auf Android nicht zuverlässig
-  unterstützt; für dieses Feature ist ein Development Build vorgesehen.
-- OpenTopoMap und CyclOSM/OSM France sind Freiwilligenprojekte ohne Ausfallsicherheitsgarantie. Für
-  höhere Zugriffszahlen sollte ein geeigneter Provider oder ein eigener Kachelserver geprüft
-  werden.
-- GPS und Kompass können ungenau sein oder ausfallen. Die App zeigt Hinweise statt abzustürzen;
-  ohne Kompass bleibt die einfache Positionsmarkierung sichtbar.
-- Es gibt bewusst kein Backend, keinen Highscore, keine Synchronisation und keine
-  Hintergrundverfolgung. OpenFreeMap/Satellitenbilder gehören zu späteren Ausbaustufen. Eine
-  automatische Wasser-/Grenzprüfung ist bewusst nicht enthalten; die Korrektur erfolgt manuell
-  über die Vorschaukarte.
+- **Preview:** APK für interne Verteilung (mit Channel `preview` für OTA)
+- **Development:** Mit Development Client für Log-Diagnose
+- **Production:** Mit Auto-Increment
+
+## Einschränkungen
+
+- Die App läuft **nicht in Expo Go** (MapLibre ist natives Modul)
+- Hintergrund-Location braucht Foreground-Service und Background-Permission
+- Battery-Optimierung muss für GeoQuiz deaktiviert sein (Android)
+- Kartenkacheln brauchen Internetverbindung
+- OTA-Updates funktionieren nur bei gleicher App-Version (appVersion Policy)
