@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
-import { Vibration } from 'react-native';
+import { AppState, Vibration } from 'react-native';
 
 import { haversine, type Coordinate } from './haversine';
 import { sendQuestionReachedNotification } from './notifications';
@@ -46,7 +46,11 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
         .sort((a, b) => a.distance - b.distance)[0];
       if (nearest && nearest.distance <= round.questionRadiusMeters) {
         Vibration.vibrate();
-        await sendQuestionReachedNotification();
+        // Nur Notification senden wenn App im Hintergrund ist.
+        // Im Vordergrund sendet game.tsx die Notification.
+        if (AppState.currentState !== 'active') {
+          await sendQuestionReachedNotification();
+        }
       }
     } catch {
       // Fehler im Hintergrund dürfen den Task nicht zum Absturz bringen.
