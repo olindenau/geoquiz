@@ -93,16 +93,14 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
         );
       }
       if (nearest && nearest.distance <= round.questionRadiusMeters) {
-        await appendLog('Fragepunkt erreicht! Vibriere...');
+        await appendLog('Fragepunkt erreicht! Vibriere + Notification...');
         Vibration.vibrate();
-        // Nur Notification senden wenn App im Hintergrund ist.
-        // Im Vordergrund sendet game.tsx die Notification.
-        if (AppState.currentState !== 'active') {
-          await appendLog('App im Hintergrund, sende Notification.');
-          await sendQuestionReachedNotification();
-        } else {
-          await appendLog('App im Vordergrund, game.tsx sendet Notification.');
-        }
+        // Notification immer senden. Der Background-Task ist die einzige
+        // Stelle die Benachrichtigungen auslöst – game.tsx sendet nicht mehr.
+        // Das verhindert doppelte Notifications und funktioniert auch im
+        // Hintergrund, da der Task durch den Foreground-Service aktiv bleibt.
+        await sendQuestionReachedNotification();
+        await appendLog('Notification gesendet.');
       }
     } catch (logError) {
       await appendLog(
