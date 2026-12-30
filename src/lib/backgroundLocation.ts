@@ -9,7 +9,9 @@ import { sendQuestionReachedNotification } from './notifications';
 export const BACKGROUND_LOCATION_TASK = 'geoquiz-background-location';
 const ACTIVE_ROUND_KEY = 'geoquiz-active-round-v1';
 const LOG_KEY = 'geoquiz-background-log-v1';
+const NOTIFIED_POINTS_KEY = 'geoquiz-notified-points-v1';
 const MAX_LOG_ENTRIES = 100;
+const NOTIFICATION_COOLDOWN_MS = 60_000; // 60 Sekunden Cooldown pro Punkt
 
 export type BackgroundRoundPoint = {
   id: string;
@@ -58,6 +60,37 @@ export async function clearLogs(): Promise<void> {
   }
 }
 
+/** Liest die IDs der bereits benachrichtigten Punkte. */
+async function getNotifiedPointIds(): Promise<Set<string>> {
+  try {
+    const raw = await AsyncStorage.getItem(NOTIFIED_POINTS_KEY);
+    const ids: string[] = raw ? JSON.parse(raw) : [];
+    return new Set(ids);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Markiert einen Punkt als benachrichtigt. */
+async function markPointNotified(pointId: string): Promise<void> {
+  try {
+    const notified = await getNotifiedPointIds();
+    notified.add(pointId);
+    await AsyncStorage.setItem(NOTIFIED_POINTS_KEY, JSON.stringify([...notified]));
+  } catch {
+    // Ignorieren.
+  }
+}
+
+/** Löscht die Liste der benachrichtigten Punkte (beim neuen Spiel). */
+export async function clearNotifiedPoints(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(NOTIFIED_POINTS_KEY);
+  } catch {
+    // Ignorieren.
+  }
+}
+
 if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
   TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
     if (error || !data) {
@@ -93,14 +126,18 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
         );
       }
       if (nearest && nearest.distance <= round.questionRadiusMeters) {
+        const notified = await getNotifiedPointIds();
+        if (notified.has(nearest.point.id)) {
+          await appendLog(
+            `Punkt ${nearest.point.id} bereits benachrichtigt, überspringe.`,
+          );
+          return;
+        }
         await appendLog('Fragepunkt erreicht! Vibriere + Notification...');
         Vibration.vibrate();
-        // Notification immer senden. Der Background-Task ist die einzige
-        // Stelle die Benachrichtigungen auslöst – game.tsx sendet nicht mehr.
-        // Das verhindert doppelte Notifications und funktioniert auch im
-        // Hintergrund, da der Task durch den Foreground-Service aktiv bleibt.
         await sendQuestionReachedNotification();
-        await appendLog('Notification gesendet.');
+        await markPointNotified(nearest.point.id);
+        await appendLog(`Notification gesendet für Punkt ${nearest.point.id}.`);
       }
     } catch (logError) {
       await appendLog(
@@ -114,7 +151,8 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
  *  Läuft als Foreground-Service auf Android (mit Notification). */
 export async function startBackgroundRound(round: ActiveBackgroundRound): Promise<boolean> {
   await AsyncStorage.setItem(ACTIVE_ROUND_KEY, JSON.stringify(round));
-  await appendLog('startBackgroundRound aufgerufen.');
+  await clearNotifiedPoints();
+  await appendLog('startBackgroundRound aufgerufen. Notified-Points zurückgesetzt.');
 
   // Foreground-Permission zuerst
   let { status: fgStatus } = await Location.getForegroundPermissionsAsync();
