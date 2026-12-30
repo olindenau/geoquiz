@@ -1,6 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Location from 'expo-location';
-import * as TaskManager from 'expo-task-manager';
+import {
+  Location,
+  LocationUpdatesHandle,
+  defineLocationTask,
+  LocationProfile,
+} from 'expo-location/next';
 import { AppState, Vibration } from 'react-native';
 
 import { haversine, type Coordinate } from './haversine';
@@ -10,7 +14,6 @@ const ACTIVE_ROUND_KEY = 'geoquiz-active-round-v1';
 const LOG_KEY = 'geoquiz-background-log-v1';
 const NOTIFIED_POINTS_KEY = 'geoquiz-notified-points-v1';
 const MAX_LOG_ENTRIES = 100;
-const NOTIFICATION_COOLDOWN_MS = 60_000; // 60 Sekunden Cooldown pro Punkt
 
 export type BackgroundRoundPoint = {
   id: string;
@@ -90,20 +93,16 @@ export async function clearNotifiedPoints(): Promise<void> {
   }
 }
 
-if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
-  TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
-    if (error || !data) {
-      await appendLog(`Task-Fehler: ${error?.message ?? 'keine Daten'}`);
-      return;
-    }
-    const { locations } = data as { locations?: Location.LocationObject[] };
-    const location = locations?.[0];
-    if (!location) {
-      return;
-    }
+// Handle für Location-Updates (wird bei startBackgroundRound initialisiert)
+let locationHandle: LocationUpdatesHandle | null = null;
+
+// Definiert den Location-Task mit Callbacks (muss im global scope sein)
+defineLocationTask({
+  taskName: BACKGROUND_LOCATION_TASK,
+  onPosition: async (position) => {
     const coordinate: Coordinate = {
-      latitude: location.coords.latitude,
-      longitude: location.coords.longitude,
+      latitude: position.coordinates.latitude,
+      longitude: position.coordinates.longitude,
     };
     await appendLog(
       `Location-Update: ${coordinate.latitude.toFixed(5)}, ${coordinate.longitude.toFixed(5)}`,
@@ -134,8 +133,6 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
         }
         await appendLog('Fragepunkt erreicht! Vibriere...');
         Vibration.vibrate();
-        // Option C: Im Hintergrund nur Vibration, keine Notification.
-        // Notification im Vordergrund wird von game.tsx gesendet.
         await markPointNotified(nearest.point.id);
         await appendLog(`Punkt ${nearest.point.id} als benachrichtigt markiert.`);
       }
@@ -144,48 +141,60 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
         `Fehler im Task: ${logError instanceof Error ? logError.message : 'unbekannt'}`,
       );
     }
-  });
-}
+  },
+  onError: (error) => {
+    void appendLog(`Task-Fehler: ${error.message}`);
+  },
+});
 
 /** Speichert die Runde und startet die Hintergrund-Standortupdates.
- *  Läuft als Foreground-Service auf Android (mit Notification). */
+ *  Verwendet expo-location/next mit ensureBackgroundSessionStarted für
+ *  zuverlässigen Foreground-Service im Hintergrund. */
 export async function startBackgroundRound(round: ActiveBackgroundRound): Promise<boolean> {
   await AsyncStorage.setItem(ACTIVE_ROUND_KEY, JSON.stringify(round));
   await clearNotifiedPoints();
-  await appendLog('startBackgroundRound aufgerufen. Notified-Points zurückgesetzt.');
+  await appendLog('startBackgroundRound aufgerufen (expo-location/next).');
 
-  // Foreground-Permission zuerst
-  let { status: fgStatus } = await Location.getForegroundPermissionsAsync();
-  if (fgStatus !== 'granted') {
-    const requested = await Location.requestForegroundPermissionsAsync();
-    fgStatus = requested.status;
-  }
-  await appendLog(`Foreground-Permission: ${fgStatus}`);
-  if (fgStatus !== 'granted') {
-    await appendLog('FEHLER: Foreground-Permission nicht erteilt!');
+  try {
+    // Foreground-Permission
+    const fgResult = await Location.requestForegroundPermissions();
+    await appendLog(`Foreground-Permission: ${fgResult.granted ? 'granted' : 'denied'}`);
+    if (!fgResult.granted) {
+      await appendLog('FEHLER: Foreground-Permission nicht erteilt!');
+      return false;
+    }
+
+    // Background-Permission
+    const bgResult = await Location.requestBackgroundPermissions();
+    await appendLog(`Background-Permission: ${bgResult.granted ? 'granted' : 'denied'}`);
+    if (!bgResult.granted) {
+      await appendLog('FEHLER: Background-Permission nicht erteilt!');
+      return false;
+    }
+
+    // Notification-Permission (für Foreground-Service)
+    const notifResult = await Location.requestNotificationPermissions();
+    await appendLog(`Notification-Permission: ${notifResult.granted ? 'granted' : 'denied'}`);
+
+    // Background-Session mit Foreground-Service starten
+    await Location.ensureBackgroundSessionStarted({
+      notificationTitle: 'GeoQuiz läuft im Hintergrund',
+      notificationBody: 'GeoQuiz verfolgt deinen Standort für Fragepunkte.',
+    });
+    await appendLog('Background-Session gestartet (Foreground-Service).');
+
+    // Location-Updates Handle erstellen und starten
+    locationHandle = new LocationUpdatesHandle(BACKGROUND_LOCATION_TASK);
+    locationHandle.withProfile(LocationProfile.FITNESS);
+    await locationHandle.start();
+    await appendLog('Location-Updates gestartet (FITNESS profile).');
+    return true;
+  } catch (error) {
+    await appendLog(
+      `FEHLER beim Starten: ${error instanceof Error ? error.message : 'unbekannt'}`,
+    );
     return false;
   }
-
-  // Dann Background-Permission
-  let { status } = await Location.getBackgroundPermissionsAsync();
-  if (status !== 'granted') {
-    const requested = await Location.requestBackgroundPermissionsAsync();
-    status = requested.status;
-  }
-  await appendLog(`Background-Permission: ${status}`);
-  if (status !== 'granted') {
-    await appendLog('FEHLER: Background-Permission nicht erteilt!');
-    return false;
-  }
-
-  // Startet Location-Updates als Foreground-Service auf Android
-  await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
-    accuracy: Location.Accuracy.High,
-    timeInterval: 3000,
-    distanceInterval: 2,
-  });
-  await appendLog('Location-Updates gestartet.');
-  return true;
 }
 
 /** Hält die gespeicherte Runde (insb. beantwortete Punkte) aktuell. */
@@ -197,7 +206,11 @@ export async function updateBackgroundRound(round: ActiveBackgroundRound): Promi
 export async function stopBackgroundRound(): Promise<void> {
   await appendLog('stopBackgroundRound aufgerufen.');
   try {
-    await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
+    if (locationHandle) {
+      await locationHandle.stop();
+      locationHandle = null;
+    }
+    await Location.stopBackgroundSession();
   } catch {
     // Keine aktiven Updates – nichts zu tun.
   }
