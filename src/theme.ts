@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 export const colors = {
-  background: '#E3F2FD',
+  background: '#FFF3E0',
   surface: '#FFFFFF',
   text: '#102A43',
   muted: '#486581',
