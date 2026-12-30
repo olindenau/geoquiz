@@ -16,6 +16,7 @@ import {
   stopBackgroundRound,
   updateBackgroundRound,
 } from '../lib/backgroundLocation';
+import { sendQuestionReachedNotification } from '../lib/notifications';
 import { filterQuestions } from '../lib/questionSelection';
 import type { RoundSettings } from '../lib/round';
 import { useGame } from '../state/GameContext';
@@ -99,6 +100,12 @@ export default function GameScreen() {
     const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
   }, [phase]);
+
+  useEffect(() => {
+    if (activePointId && notificationsEnabled) {
+      void sendQuestionReachedNotification();
+    }
+  }, [activePointId, notificationsEnabled]);
 
   useEffect(() => {
     if (phase === 'playing' && points.length > 0) {

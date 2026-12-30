@@ -4,7 +4,6 @@ import * as TaskManager from 'expo-task-manager';
 import { AppState, Vibration } from 'react-native';
 
 import { haversine, type Coordinate } from './haversine';
-import { sendQuestionReachedNotification } from './notifications';
 
 export const BACKGROUND_LOCATION_TASK = 'geoquiz-background-location';
 const ACTIVE_ROUND_KEY = 'geoquiz-active-round-v1';
@@ -133,11 +132,12 @@ if (!TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
           );
           return;
         }
-        await appendLog('Fragepunkt erreicht! Vibriere + Notification...');
+        await appendLog('Fragepunkt erreicht! Vibriere...');
         Vibration.vibrate();
-        await sendQuestionReachedNotification();
+        // Option C: Im Hintergrund nur Vibration, keine Notification.
+        // Notification im Vordergrund wird von game.tsx gesendet.
         await markPointNotified(nearest.point.id);
-        await appendLog(`Notification gesendet für Punkt ${nearest.point.id}.`);
+        await appendLog(`Punkt ${nearest.point.id} als benachrichtigt markiert.`);
       }
     } catch (logError) {
       await appendLog(
