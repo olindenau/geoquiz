@@ -34,7 +34,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
     if (Platform.OS === 'android') {
       await notifications.setNotificationChannelAsync('default', {
         name: 'Fragepunkte',
-        importance: notifications.AndroidImportance.DEFAULT,
+        importance: notifications.AndroidImportance.HIGH,
       });
     }
     const current = await notifications.getPermissionsAsync();
@@ -48,21 +48,30 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   }
 }
 
-/** Zeigt sofort eine lokale Benachrichtigung an. */
-export async function sendQuestionReachedNotification(): Promise<void> {
+/** Zeigt sofort eine lokale Benachrichtigung für einen Fragepunkt an. */
+export async function sendQuestionReachedNotification(
+  pointId: string,
+  roundId = 'legacy',
+): Promise<boolean> {
   const notifications = getNotifications();
   if (!notifications) {
-    return;
+    return false;
   }
   try {
     await notifications.scheduleNotificationAsync({
+      // Ein fester Identifier ersetzt denselben Punkt bei parallelen Aufrufen,
+      // statt eine zweite Benachrichtigung zu erzeugen.
+      identifier: `geoquiz-question-${roundId}-${pointId}`,
       content: {
         title: 'Fragepunkt erreicht!',
         body: 'Du hast eine neue Frage zu lösen.',
+        data: { pointId, roundId },
       },
-      trigger: null,
+      trigger: { channelId: 'default' },
     });
+    return true;
   } catch {
     // Benachrichtigungen sind optional; ein Fehler darf das Spiel nicht stoppen.
+    return false;
   }
 }

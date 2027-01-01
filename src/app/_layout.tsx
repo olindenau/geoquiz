@@ -8,6 +8,9 @@ import { GameProvider } from '../state/GameContext';
 import { QuestionProvider } from '../state/QuestionContext';
 import { colors } from '../theme';
 
+// Registriert den Hintergrund-Location-Task bei jedem App-Start.
+import '../lib/backgroundLocation';
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>

@@ -16,7 +16,6 @@ import {
   stopBackgroundRound,
   updateBackgroundRound,
 } from '../lib/backgroundLocation';
-import { sendQuestionReachedNotification } from '../lib/notifications';
 import { filterQuestions } from '../lib/questionSelection';
 import type { RoundSettings } from '../lib/round';
 import { useGame } from '../state/GameContext';
@@ -102,12 +101,6 @@ export default function GameScreen() {
   }, [phase]);
 
   useEffect(() => {
-    if (activePointId && notificationsEnabled) {
-      void sendQuestionReachedNotification();
-    }
-  }, [activePointId, notificationsEnabled]);
-
-  useEffect(() => {
     if (phase === 'playing' && points.length > 0) {
       void startBackgroundRound({
         points: points.map((point) => ({
@@ -116,6 +109,8 @@ export default function GameScreen() {
           answered: point.answered,
         })),
         questionRadiusMeters: settings.questionRadiusMeters,
+        notificationsEnabled,
+        roundId: startedAt ? String(startedAt) : 'unknown',
       }).catch(() => undefined);
     } else if (phase === 'finished' || phase === 'idle') {
       void stopBackgroundRound();
@@ -133,9 +128,11 @@ export default function GameScreen() {
           answered: point.answered,
         })),
         questionRadiusMeters: settings.questionRadiusMeters,
+        notificationsEnabled,
+        roundId: startedAt ? String(startedAt) : 'unknown',
       }).catch(() => undefined);
     }
-  }, [points, phase, settings.questionRadiusMeters]);
+  }, [points, phase, settings.questionRadiusMeters, notificationsEnabled, startedAt]);
 
   useEffect(() => {
     if (phase !== 'playing' || points.length === 0) {

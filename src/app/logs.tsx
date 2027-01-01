@@ -19,7 +19,22 @@ export default function LogsScreen() {
   };
 
   useEffect(() => {
-    void loadLogs();
+    let active = true;
+    void readLogs()
+      .then((entries) => {
+        if (active) {
+          setLogs(entries);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
