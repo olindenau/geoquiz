@@ -6,14 +6,16 @@ import {
   LocationScope,
   LocationUpdatesHandle,
   defineLocationTask,
-  type Position,
 } from 'expo-location/next';
+import * as TaskManager from 'expo-task-manager';
 import { AppState, Platform, Vibration } from 'react-native';
 
 import { haversine, type Coordinate } from './haversine';
+import { extractCoordinate } from './locationPayload';
 import { ensureNotificationPermission, sendQuestionReachedNotification } from './notifications';
 
-export const BACKGROUND_LOCATION_TASK = 'geoquiz-background-location';
+export const BACKGROUND_LOCATION_TASK = 'geoquiz-background-location-v2';
+const LEGACY_BACKGROUND_LOCATION_TASK = 'geoquiz-background-location';
 const ACTIVE_ROUND_KEY = 'geoquiz-active-round-v1';
 const LOG_KEY = 'geoquiz-background-log-v1';
 const NOTIFIED_POINTS_KEY = 'geoquiz-notified-points-v1';
@@ -101,6 +103,16 @@ export async function clearNotifiedPoints(): Promise<void> {
   }
 }
 
+/** Entfernt eine noch registrierte Task-Registrierung der alten Location-API. */
+async function unregisterLegacyTask(): Promise<void> {
+  try {
+    await TaskManager.unregisterTaskAsync(LEGACY_BACKGROUND_LOCATION_TASK);
+    await appendLog('Legacy-Location-Task entfernt.');
+  } catch {
+    // Eine alte Registrierung ist nicht vorhanden.
+  }
+}
+
 // Handle für Location-Updates. Ein Handle bleibt auch dann wiederverwendbar,
 // wenn die System-Registrierung bereits aus einem früheren App-Start stammt.
 let locationHandle: LocationUpdatesHandle | null = null;
@@ -114,11 +126,12 @@ function getLocationHandle(): LocationUpdatesHandle {
   return locationHandle;
 }
 
-async function processPosition(position: Position): Promise<void> {
-  const coordinate: Coordinate = {
-    latitude: position.coordinates.latitude,
-    longitude: position.coordinates.longitude,
-  };
+async function processPosition(position: unknown): Promise<void> {
+  const coordinate = extractCoordinate(position);
+  if (!coordinate) {
+    await appendLog(`Ungültiges Location-Payload: ${JSON.stringify(position)}`);
+    return;
+  }
   await appendLog(
     `Location-Update: ${coordinate.latitude.toFixed(5)}, ${coordinate.longitude.toFixed(5)}`,
   );
@@ -173,7 +186,7 @@ async function processPosition(position: Position): Promise<void> {
   }
 }
 
-function queuePosition(position: Position): void {
+function queuePosition(position: unknown): void {
   // TaskManager wartet den asynchronen Callback nicht ab. Die Queue verhindert
   // daher parallele Notifications bei schnell aufeinanderfolgenden Updates.
   positionQueue = positionQueue
@@ -232,6 +245,7 @@ export async function startBackgroundRound(round: ActiveBackgroundRound): Promis
       await clearNotifiedPoints();
     }
     await appendLog('startBackgroundRound aufgerufen (expo-location/next).');
+    await unregisterLegacyTask();
 
     let fgResult = await Location.getForegroundPermissions();
     if (!fgResult.granted || fgResult.accuracy === LocationAccuracy.REDUCED) {
@@ -298,6 +312,7 @@ export async function stopBackgroundRound(): Promise<void> {
   } catch {
     // Keine aktiven Updates – nichts zu tun.
   }
+  await unregisterLegacyTask();
   locationHandle = null;
   if (Platform.OS === 'android') {
     try {
