@@ -3,7 +3,7 @@
     "name": "GeoQuiz",
     "slug": "geoquiz-mvp",
     "scheme": "geoquiz",
-    "version": "1.3.5",
+    "version": "1.3.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -47,6 +47,7 @@
           "notificationBody": "GeoQuiz verwendet deinen Standort, um dich bei Fragepunkten zu unterstützen."
         }
       ],
+      "./plugins/withLocationNextProguard",
       "@maplibre/maplibre-react-native",
       "expo-updates"
     ],
